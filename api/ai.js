@@ -1,5 +1,5 @@
 export default async function handler(req, res) {
-  // إعدادات CORS
+  // 1. إعدادات CORS للسماح بالطلبات من المتصفح
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -11,16 +11,20 @@ export default async function handler(req, res) {
   const apiKey = process.env.OPENROUTER_API_KEY;
   const tavilyKey = process.env.TAVILY_API_KEY;
 
-  // التحقق من وجود المفاتيح
-  if (!apiKey) return res.status(500).json({ error: 'OpenRouter API Key is missing' });
+  // التحقق من وجود مفتاح OpenRouter
+  if (!apiKey) {
+    return res.status(500).json({ error: 'OPENROUTER_API_KEY is missing in Vercel environment variables.' });
+  }
 
   let finalPrompt = prompt;
   let searchContext = '';
 
   try {
-    // 1. البحث عن المنافسين (إذا كان الطلب من نوع competitors)
+    // 2. البحث عن المنافسين عبر Tavily (إذا كان الطلب من نوع competitors)
     if (type === 'competitors') {
-      if (!tavilyKey) throw new Error('Tavily API Key is missing');
+      if (!tavilyKey) {
+        return res.status(500).json({ error: 'TAVILY_API_KEY is missing in Vercel environment variables.' });
+      }
       
       const searchQuery = `Top competitors in ${sector} in Algeria, including their pricing, features, and employee count.`;
       
@@ -38,7 +42,10 @@ export default async function handler(req, res) {
         })
       });
 
-      if (!tavilyResponse.ok) throw new Error('Tavily search failed');
+      if (!tavilyResponse.ok) {
+        const tavilyError = await tavilyResponse.text();
+        throw new Error(`Tavily search failed: ${tavilyError}`);
+      }
       
       const tavilyData = await tavilyResponse.json();
       searchContext = tavilyData.results 
@@ -51,7 +58,7 @@ export default async function handler(req, res) {
       finalPrompt = `أنت مستشار مالي خبير. أجب دائماً بنفس اللغة التي كُتب بها النص التالي:\n\n${prompt}`;
     }
 
-    // 2. استدعاء OpenRouter (تم تغيير الموديل هنا)
+    // 3. استدعاء OpenRouter
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -61,8 +68,8 @@ export default async function handler(req, res) {
         'X-Title': 'FinStart DZ'
       },
       body: JSON.stringify({ 
-        // تم استخدام موديل محدد بدلاً من openrouter/free العشوائي
-        // يمكنك استبداله بـ "meta-llama/llama-3.3-70b-instruct:free" أو "deepseek/deepseek-r1:free"
+        // تم استخدام موديل محدد وقوي لضمان الدقة وتجنب التوجيه العشوائي
+        // يمكنك تغييره إلى 'deepseek/deepseek-chat' إذا كنت تريد سرعة أكبر وقيوداً أقل (يتطلب رصيداً بسيطاً)
         model: 'deepseek/deepseek-r1:free', 
         messages: [{ role: 'user', content: finalPrompt }],
         temperature: 0.7, // درجة الإبداع (أقل = دقة أعلى)
@@ -72,11 +79,12 @@ export default async function handler(req, res) {
 
     const data = await response.json();
     
+    // 4. معالجة الأخطاء بوضوح
     if (!response.ok) {
-      // إرجاع تفاصيل الخطأ من OpenRouter
+      console.error('OpenRouter Error Details:', data); // ستظهر في Vercel Logs
       return res.status(response.status).json({ 
         error: data.error?.message || 'Error from OpenRouter',
-        details: data 
+        code: response.status
       });
     }
 
