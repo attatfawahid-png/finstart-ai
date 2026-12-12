@@ -1,5 +1,10 @@
 {
-  "name": "finstart-backend",
-  "version": "1.0.0",
-  "private": true
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/ai.js" }
+  ],
+  "functions": {
+    "api/ai.js": {
+      "maxDuration": 60
+    }
+  }
 }
