@@ -4068,5 +4068,372 @@ window.showTab('fx7');
 window.FSX = { applyStudy,  model, docSections, buildDeck, annexes, monthly, completeness, state: () => F };
 })();
 </script>
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   FinStart DZ — التصحيح النهائي: عرض تقديمي بنفس تصميم النموذج + دليل 1275 بنفس شكل الدليل
+   يوضع قبل </body> وبعد آخر سكربت. لا يحذف أي شيء.
+   ═══════════════════════════════════════════════════════════════ */
+(function (G) {
+'use strict';
+const TEAL = '2DD4A7', BLUE = '4FB3F6', ORANGE = 'F5A623', BG = '222222', TXT = 'E8E8E8';
+const hasAr = s => /[\u0600-\u06FF]/.test(String(s || ''));
+const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+const fm = n => Math.round(n || 0).toLocaleString('fr-FR');
+
+/* ═════════ 1) محتوى الشرائح (بنفس ترتيب النموذج: 15 شريحة) ═════════ */
+const VAL_LBL = { v_new: 'Newness', v_perf: 'Performance', v_flex: 'Customisation', v_task: 'Getting the job done', v_design: 'Design', v_cost: 'Cost reduction', v_risk: 'Risk reduction', v_access: 'Accessibility', v_easy: 'Ease of use' };
+function makeSpecs(D) {
+  const it = (t, o) => Object.assign({ t: String(t) }, o || {});
+  const S = [];
+  S.push({ kind: 'cover', title: D.name, content: [D.univ, D.students.join(' / '), D.supervisors.join(' / ')].filter(Boolean) });
+  const gen = [];
+  gen.push({ h: 'PROJECT TITLE', items: [it(D.name, { c: BLUE, b: 1 })] });
+  if (D.tag) gen.push({ h: 'SUBTITLES OR TAGLINE (OPTIONAL)', items: [it(D.tag, { c: ORANGE, b: 1 })] });
+  S.push({ kind: 'general', num: '01', title: 'GENERAL PRESENTATION', blocks: gen, content: [D.name, D.tag].filter(Boolean) });
+  const contact = [it('Name(s) of the person(s) in charge and Function :', { b: 1 })];
+  D.supervisors.forEach((s, i) => contact.push(it(s + (D.supSpecs[i] ? ' (' + D.supSpecs[i] + ')' : ''), { c: BLUE, bl: 1 })));
+  if (D.email) contact.push(it('Email: ' + D.email, { b: 1, bl: 1 }));
+  if (D.phone) contact.push(it('Phone number: ' + D.phone, { b: 1, bl: 1 }));
+  S.push({ num: '01', title: 'GENERAL PRESENTATION', blocks: [{ h: 'CONTACT INFORMATION', items: contact }] });
+
+  const sum = [];
+  if (D.idea) sum.push(it(D.idea, { bl: 1 }));
+  if (D.problem) sum.push(it(D.problem, { bl: 1 }));
+  if (D.solution) sum.push(it(D.solution, { bl: 1 }));
+  if (D.impact.length) sum.push(it(D.impact.join(' '), { bl: 1 }));
+  S.push({ num: '02', title: 'PROJECT SUMMARY', blocks: [{ items: sum }] });
+
+  const team = [];
+  if (D.students.length) team.push({ h: 'MEMBRES', items: [it(D.students.join(' & '), { c: BLUE, b: 1 })] });
+  const skills = lines(D.team).concat(lines(D.roles));
+  if (skills.length) team.push({ h: 'SPECIFIC SKILLS AND ROLE WITHIN THE PROJECT.', items: skills.map(x => it(x, { c: BLUE, bl: 1, b: 1 })) });
+  S.push({ num: '03', title: 'THE TEAM', blocks: team });
+
+  S.push({ num: '04', title: 'TARGETED PROBLEM', blocks: [{ items: lines(D.problem).map(x => it(x, { bl: lines(D.problem).length > 1 })) }] });
+  const sol = [it(D.solution || D.idea)];
+  if (D.innovation) sol.push(it(D.innovation));
+  S.push({ num: '05', title: 'THE PROPOSED SOLUTION', blocks: [{ h: 'CONCISE AND CLEAR DESCRIPTION OF THE PROPOSED SOLUTION:', items: sol }] });
+
+  const pr = [];
+  if (D.link1) pr.push(it('Link to interface : ' + D.link1, { b: 1 }));
+  if (D.link2) pr.push(it('Link to platform : ' + D.link2, { b: 1 }));
+  if (D.video) pr.push(it('Link to Prototype video : ' + D.video, { b: 1 }));
+  lines(D.prototype).forEach(x => pr.push(it(x)));
+  S.push({ kind: 'proto', num: '06', title: 'PROTOTYPE PRESENTATION (PRODUCT/SERVICE)', blocks: [{ h: 'LINK TO YOUR PROTOTYPE/SERVICE :', items: pr }], photos: D.photos });
+
+  S.push({ num: '07', title: 'PATENTS, TRADEMARKS AND INTELLECTUAL PROPERTY RIGHTS', blocks: [{ h: 'INTELLECTUAL PROPERTY STATUS', items: [
+    it('PATENTS FILED OR PENDING : ' + (D.pat || 'None'), { bl: 1, b: 1 }), it('REGISTERED TRADEMARKS OR DESIGNS : ' + (D.mar || 'None'), { bl: 1, b: 1 }), it('COPYRIGHTS OR LICENSES : ' + (D.cop || 'None'), { bl: 1, b: 1 })] }] });
+
+  const av = D.values.length ? D.values : [];
+  const avItems = av.map(x => it(x, {}));
+  if (D.innovation) avItems.push(it(D.innovation));
+  D.domains.forEach(x => avItems.push(it(x)));
+  S.push({ num: '08', title: 'ADDED VALUE', blocks: [{ h: 'Value for Customers :', items: avItems }] });
+
+  const ca = [];
+  D.comps.forEach(c => ca.push(it(c.n + (c.t ? ' (' + c.t + ')' : '') + (c.f ? ' — Strengths: ' + c.f : '') + (c.w ? ' — Weaknesses: ' + c.w : ''), { bl: 1 })));
+  lines(D.supply).forEach(x => ca.push(it(x)));
+  if (D.innovation) ca.push(it(D.innovation, { c: TEAL, b: 1 }));
+  S.push({ num: '09', title: 'COMPETITIVE ANALYSIS', blocks: [{ h: 'Competitive Analysis :', items: ca }] });
+
+  const tm = [];
+  if (D.segment) tm.push(it(D.segment));
+  if (D.potential) tm.push(it(D.potential));
+  if (D.why) tm.push(it(D.why));
+  if (D.tam) tm.push(it('Market size — TAM: ' + fm(D.tam) + ' DZD | SAM: ' + fm(D.sam) + ' DZD | SOM: ' + fm(D.som) + ' DZD', { c: TEAL, b: 1 }));
+  S.push({ num: '10', title: 'TARGET MARKET ANALYSIS', blocks: [{ items: tm }] });
+
+  S.push({ kind: 'bmc', num: '11', title: 'BUSINESS MODEL', bmc: D.bmc });
+
+  const rm = [];
+  [['Short term', D.obj_s], ['Medium term', D.obj_m], ['Long term', D.obj_l]].forEach(x => { if (x[1]) rm.push(it(x[0] + ': ' + x[1], { bl: 1 })); });
+  D.tasks.forEach(tk => rm.push(it('Month ' + tk.s + (tk.d > 1 ? '–' + (tk.s + tk.d - 1) : '') + ' : ' + tk.n + (tk.r ? ' → ' + tk.r : ''), { bl: 1 })));
+  S.push({ num: '12', title: 'PROJECT ROADMAP AND DEVELOPMENT STRATEGY', blocks: [{ h: 'Project Roadmap and Development Strategy', items: rm }] });
+  S.push({ kind: 'thanks', title: 'Thanks', content: [D.name] });
+  S.forEach(s => {
+    if (s.blocks) { s.blocks.forEach(b => { if (!b.items.length) b.items = [{ t: '—' }]; }); if (!s.content) s.content = s.blocks.reduce((a, b) => a.concat(b.items.map(i => i.t)), []); }
+    if (s.kind === 'bmc') s.content = s.bmc.filter(b => b.t);
+    s.content = (s.content && s.content.length ? s.content : ['—']).map(x => (typeof x === 'object' ? x.h + ': ' + x.t : x));
+    s.num = s.num || '';
+    s.pvTitle = (s.num ? s.num + ' — ' : '') + s.title;
+  });
+  return S;
+}
+
+/* ═════════ 2) رسم ملف PowerPoint ═════════ */
+function drawDeck(pptx, specs, D) {
+  pptx.layout = 'LAYOUT_16x9';
+  pptx.title = D.name;
+  const W = 10, H = 5.625;
+  const img = d => String(d || '').replace(/^data:/, '');
+  const ff = s => (hasAr(s) ? 'Arial' : 'Times New Roman');
+  function backdrop(s) {
+    s.background = { color: BG };
+    [[8.55, -0.55, 1.9, 2.5, '1B6CB5', 45], [9.15, 0.2, 1.1, 1.9, '3AA0F0', 62], [-0.6, 4.35, 1.8, 1.9, '1B6CB5', 48], [0.3, 4.85, 1.2, 1.2, '3AA0F0', 68], [8.4, 4.75, 1.4, 1.5, '1B6CB5', 55]]
+      .forEach(o => s.addShape(pptx.ShapeType.ellipse, { x: o[0], y: o[1], w: o[2], h: o[3], fill: { color: o[4], transparency: o[5] }, line: { color: o[4], transparency: 100, width: 0 } }));
+  }
+  function head(s, num, title) {
+    s.addText(num, { x: 0.35, y: 0.28, w: 0.6, h: 0.4, fontSize: 18, bold: true, color: TEAL, fontFace: 'Times New Roman', margin: 0, isTextBox: true, valign: 'middle' });
+    s.addText(title, { x: 0.95, y: 0.28, w: 8.1, h: 0.4, fontSize: title.length > 40 ? 15 : 18, bold: true, color: TEAL, fontFace: 'Times New Roman', margin: 0, isTextBox: true, valign: 'middle' });
+  }
+  function flow(s, blocks, x, y0, w, y1, max) {
+    let size = max || 15;
+    const cpl = (it, sz) => Math.max(8, Math.floor((w - (it.bl ? 0.28 : 0)) * 72 / (sz * 0.5)));
+    const nl = (it, sz) => String(it.t).split('\n').reduce((a, p) => a + Math.max(1, Math.ceil(p.length / cpl(it, sz))), 0);
+    const ih = (it, sz) => nl(it, sz) * sz * 1.3 / 72 + 0.09;
+    const hh = sz => Math.max(9, sz - 2) * 1.35 / 72 + 0.12;
+    const est = sz => blocks.reduce((a, b) => a + (b.h ? hh(sz) : 0) + b.items.reduce((c, i) => c + ih(i, sz), 0) + 0.06, 0);
+    while (size > 7 && est(size) > y1 - y0) size--;
+    let y = y0;
+    blocks.forEach(b => {
+      if (b.h) {
+        s.addShape(pptx.ShapeType.triangle, { x: x, y: y + 0.04, w: 0.15, h: 0.15, rotate: 90, fill: { color: 'FFFFFF' }, line: { color: 'FFFFFF', width: 0 } });
+        s.addText(b.h, { x: x + 0.28, y: y, w: w - 0.28, h: hh(size) - 0.04, fontSize: Math.max(9, size - 2), bold: true, color: 'FFFFFF', fontFace: 'Times New Roman', margin: 0, isTextBox: true, valign: 'top' });
+        y += hh(size);
+      }
+      b.items.forEach(i => {
+        const h = ih(i, size), ar = hasAr(i.t);
+        s.addText(i.t, { x: x + (b.h ? 0.28 : 0), y: y, w: w - (b.h ? 0.28 : 0), h: h, fontSize: size, bold: !!i.b, color: i.c || TXT, fontFace: ff(i.t), margin: 0, isTextBox: true, valign: 'top', align: ar ? 'right' : 'left', rtlMode: ar, bullet: i.bl ? true : false });
+        y += h;
+      });
+      y += 0.06;
+    });
+  }
+  specs.forEach(sp => {
+    const s = pptx.addSlide(); backdrop(s);
+    if (sp.kind === 'cover') {
+      s.addText('Ministere de l’économie de la connaissance, startups et Micro-entreprises', { x: 0.5, y: 0.22, w: 9, h: 0.25, fontSize: 8, color: '9AA5B1', align: 'center', charSpacing: 2, fontFace: 'Times New Roman', margin: 0, isTextBox: true });
+      if (D.logo) s.addImage({ data: img(D.logo), x: 4.55, y: 0.55, w: 0.9, h: 0.9, sizing: { type: 'contain', w: 0.9, h: 0.9 } });
+      s.addText(['People\'s Democratic Republic of Algeria', 'Ministry of Higher Education and Scientific Research'].concat([D.univ, D.faculty, D.dept].filter(Boolean)).join('\n'), { x: 1.5, y: 1.5, w: 7, h: 0.95, fontSize: 9, color: 'FFFFFF', align: 'center', fontFace: 'Times New Roman', margin: 0, isTextBox: true, valign: 'top' });
+      s.addText(D.name, { x: 0.5, y: 2.5, w: 6.2, h: 1.3, fontSize: D.name.length > 24 ? 28 : 36, bold: true, color: TEAL, fontFace: ff(D.name), margin: 0, isTextBox: true, valign: 'middle', align: hasAr(D.name) ? 'right' : 'left', rtlMode: hasAr(D.name) });
+      const by = []; if (D.students.length) by.push('Presented by : ' + D.students.join('\n                         ')); if (D.supervisors.length) by.push('Supervised by : ' + D.supervisors.join('\n                              '));
+      s.addText(by.join('\n'), { x: 0.5, y: 3.85, w: 6, h: 1.1, fontSize: 8.5, color: 'C9CED6', fontFace: 'Times New Roman', margin: 0, isTextBox: true, valign: 'top' });
+      s.addText([{ text: 'COMITE NATIONAL DE LABÉLISATION', options: { fontSize: 11, bold: true, color: 'FFFFFF', breakLine: true } }, { text: 'DES PROJETS INNOVANTS, STARTUPS ET INCUBATEURS', options: { fontSize: 6.5, color: 'C9CED6' } }], { x: 5.2, y: 4.9, w: 4.3, h: 0.5, align: 'right', fontFace: 'Times New Roman', margin: 0, isTextBox: true });
+    } else if (sp.kind === 'thanks') {
+      s.addText('Thanks', { x: 5.2, y: 2.3, w: 4, h: 0.9, fontSize: 40, bold: true, color: TEAL, fontFace: 'Times New Roman', margin: 0, isTextBox: true });
+      s.addText(D.name, { x: 5.2, y: 3.2, w: 4, h: 0.4, fontSize: 14, color: TXT, fontFace: ff(D.name), margin: 0, isTextBox: true });
+    } else if (sp.kind === 'bmc') {
+      head(s, sp.num, sp.title);
+      const X = 0.4, Y = 0.95, CW = 9.2 / 5, TOP = 2.85, BOT = 1.2, g = 0.06;
+      const B = sp.bmc, byk = {}; B.forEach(b => { byk[b.k] = b; });
+      const box = (k, c, r, cs, rs) => {
+        const b = byk[k], x = X + c * CW + g / 2, w = cs * CW - g;
+        const y = r === 2 ? Y + TOP + g / 2 : Y + r * (TOP / 2) + g / 2, h = r === 2 ? BOT - g : rs * (TOP / 2) - g;
+        s.addShape(pptx.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.06, fill: { color: 'F4F6F8' }, line: { color: TEAL, width: 1.25 } });
+        s.addText(b.title, { x: x + 0.07, y: y + 0.04, w: w - 0.14, h: 0.2, fontSize: 8, bold: true, color: '0B6E55', fontFace: 'Arial', margin: 0, isTextBox: true });
+        const t = b.t || '—', area = (w - 0.14) * (h - 0.3);
+        let fs = 9; while (fs > 5 && (t.length * fs * fs * 0.0105 / 72 * 1.0) > area * 1.0) fs -= 0.5;
+        const ar = hasAr(t);
+        s.addText(t, { x: x + 0.07, y: y + 0.26, w: w - 0.14, h: h - 0.3, fontSize: fs, color: '1A202C', fontFace: 'Arial', margin: 0, isTextBox: true, valign: 'top', align: ar ? 'right' : 'left', rtlMode: ar });
+      };
+      box('partners', 0, 0, 1, 2); box('activities', 1, 0, 1, 1); box('resources', 1, 1, 1, 1); box('value', 2, 0, 1, 2);
+      box('relations', 3, 0, 1, 1); box('channels', 3, 1, 1, 1); box('segments', 4, 0, 1, 2); box('costs', 0, 2, 2, 1); box('revenues', 2, 2, 3, 1);
+    } else {
+      head(s, sp.num, sp.title);
+      if (sp.kind === 'general') {
+        const logoX = 3.9;
+        flow(s, [sp.blocks[0]], 0.45, 0.95, 9, 1.75, 16);
+        s.addShape(pptx.ShapeType.triangle, { x: 0.45, y: 1.95, w: 0.15, h: 0.15, rotate: 90, fill: { color: 'FFFFFF' }, line: { color: 'FFFFFF', width: 0 } });
+        s.addText('PROJECT LOGO', { x: 0.73, y: 1.91, w: 4, h: 0.25, fontSize: 11, bold: true, color: 'FFFFFF', fontFace: 'Times New Roman', margin: 0, isTextBox: true });
+        if (D.logo) s.addImage({ data: img(D.logo), x: logoX, y: 2.25, w: 1.3, h: 1.3, sizing: { type: 'contain', w: 1.3, h: 1.3 } });
+        else s.addShape(pptx.ShapeType.roundRect, { x: logoX, y: 2.25, w: 1.3, h: 1.3, rectRadius: 0.15, fill: { color: '2E3A48' }, line: { color: TEAL, width: 1 } });
+        if (sp.blocks[1]) flow(s, [sp.blocks[1]], 0.45, 3.9, 9, 4.9, 16);
+      } else if (sp.kind === 'proto' && sp.photos && sp.photos.length) {
+        flow(s, sp.blocks, 0.45, 0.95, 5.2, 5.2, 14);
+        sp.photos.slice(0, 4).forEach((p, i) => s.addImage({ data: img(p), x: 6.0 + (i % 2) * 1.8, y: 1.0 + Math.floor(i / 2) * 1.9, w: 1.7, h: 1.8, sizing: { type: 'contain', w: 1.7, h: 1.8 } }));
+      } else flow(s, sp.blocks, 0.45, 0.95, 9.1, 5.2, 16);
+    }
+  });
+}
+function buildPptx(Pptx, D) { const p = new Pptx(); drawDeck(p, makeSpecs(D), D); return p; }
+G.__FSP = { makeSpecs, drawDeck, buildPptx };
+if (typeof document === 'undefined' || !document.querySelector('.container') || !window.FSX) return;
+
+/* ═════════ 3) ربط الواجهة ═════════ */
+const $ = id => document.getElementById(id);
+const v = id => (($(id) || {}).value || '').toString().trim();
+const st = () => window.FSX.state();
+const BMC_T = [['partners', 1], ['activities', 2], ['value', 3], ['segments', 4], ['channels', 5], ['relations', 6], ['resources', 7], ['revenues', 8], ['costs', 9]];
+const BMC_TITLES = { partners: 'Key Partners', activities: 'Key Activities', value: 'Value Propositions', segments: 'Customer Segments', channels: 'Channels', relations: 'Customer Relationships', resources: 'Key Resources', revenues: 'Revenue Streams', costs: 'Cost Structure' };
+function gather() {
+  const s = st(), g = s.guide, i = s.idea, m = s.market, me = s.memoir;
+  const pop = num(m.population), spend = num(m.spend) || num(v('projPrice')), freq = num(m.freq) || 1;
+  const tam = pop * spend * freq, sam = tam * num(m.samPct) / 100, som = sam * num(m.somPct) / 100;
+  const vals = Object.keys(VAL_LBL).filter(k => g[k]).map(k => (g[k + '_t'] ? g[k + '_t'] : VAL_LBL[k]));
+  const dom = ['d_proc', 'd_func', 'd_cust', 'd_offer', 'd_model'].filter(k => g[k] && g[k + '_t']).map(k => g[k + '_t']);
+  const impact = [g.obj_s, g.obj_m].filter(Boolean);
+  return {
+    name: v('projName') || 'My Project', tag: me.dk_tag || '', univ: me.univ || '', faculty: me.faculty || '', dept: me.dept || '',
+    students: [g.s1n, g.s2n, g.s3n].filter(Boolean), supervisors: [g.e0n, g.e1n, g.e2n].filter(Boolean), supSpecs: [g.e0s, g.e1s, g.e2s],
+    email: me.dk_email || '', phone: me.dk_phone || '', logo: (typeof logoBase64 !== 'undefined' && logoBase64) || '',
+    idea: v('projIdea'), problem: i.problem || '', solution: i.solution || '', innovation: i.innovation || '', impact: impact,
+    team: i.team || '', roles: g.roles || '', link1: me.dk_l1 || '', link2: me.dk_l2 || '', video: g.video || '', prototype: me.prototype || '', photos: g.photos || [],
+    pat: me.dk_pat || '', mar: me.dk_mar || '', cop: me.dk_cop || '', values: vals, domains: dom,
+    comps: (Array.isArray(g.comps) ? g.comps : []).filter(c => c && c.n), supply: m.supply || '',
+    segment: m.segment || '', potential: g.potential || '', why: g.why || '', tam: tam, sam: sam, som: som,
+    bmc: BMC_T.map(x => ({ k: x[0], title: BMC_TITLES[x[0]], t: v('bmc' + x[1]) })),
+    obj_s: g.obj_s || '', obj_m: g.obj_m || '', obj_l: g.obj_l || '', tasks: (Array.isArray(g.tasks) ? g.tasks : []).filter(x => x && x.n).map(x => ({ n: x.n, s: num(x.s) || 1, d: num(x.d) || 1, r: x.r || '' }))
+  };
+}
+function refreshDeck() {
+  const specs = makeSpecs(gather());
+  window.pitchDeckData = specs.map(s => ({ title: s.pvTitle, content: s.content }));
+  try { pitchDeckData = window.pitchDeckData; } catch (e) {}
+  return specs;
+}
+window.aiGeneratePitchDeck = function () {
+  refreshDeck();
+  if (typeof renderPitchPreview === 'function') renderPitchPreview();
+  ['btn_pptx', 'btn_canva'].forEach(id => { if ($(id)) $(id).style.display = 'inline-block'; });
+  if (typeof triggerAutoSave === 'function') triggerAutoSave();
+  toast('✅ تم توليد العرض (15 شريحة) من بياناتك', 'success');
+};
+window.exportPitchToPPTX = function () {
+  try {
+    const p = buildPptx(PptxGenJS, gather());
+    p.writeFile({ fileName: (v('projName') || 'Project') + '_PitchDeck.pptx' });
+    toast('تم تصدير العرض', 'success');
+  } catch (e) { console.error(e); toast('PPTX: ' + e.message, 'error', 6000); }
+};
+/* لوحة بيانات العرض داخل تبويب العرض */
+const DK = [['dk_tag', 'Tagline — شعار المشروع النصي'], ['dk_email', 'Email'], ['dk_phone', 'Phone'], ['dk_l1', 'Link to interface / رابط الواجهة'], ['dk_l2', 'Link to platform / رابط المنصة'], ['dk_pat', 'Patents / براءات الاختراع'], ['dk_mar', 'Trademarks / العلامات'], ['dk_cop', 'Copyrights / حقوق المؤلف']];
+function panel() {
+  const t15 = $('tab15'); if (!t15) return;
+  let p = $('dk-panel');
+  if (!p) { p = document.createElement('div'); p.className = 'card'; p.id = 'dk-panel'; t15.insertBefore(p, t15.firstChild); p.addEventListener('input', e => { const k = e.target.dataset.dk; if (k) { st().memoir[k] = e.target.value; triggerAutoSave(); } }); }
+  const me = st().memoir;
+  p.innerHTML = '<h2>🎯 بيانات إضافية للعرض (اختياري)</h2><div class="grid">' + DK.map(x => '<div><label>' + x[1] + '</label><input data-dk="' + x[0] + '" value="' + esc(me[x[0]] || '') + '"></div>').join('') + '</div><p style="font-size:12px;color:var(--muted)">باقي المعلومات (الفريق، المشرفون، المشكلة، الحل، السوق، BMC...) تُؤخذ تلقائياً من تبويباتك السابقة. الحقول الفارغة لا تظهر في الشرائح.</p>';
+}
+const _st = window.showTab;
+window.showTab = function (id) { _st(id); if (id === 'tab15') { panel(); refreshDeck(); if (typeof renderPitchPreview === 'function') renderPitchPreview(); ['btn_pptx', 'btn_canva'].forEach(x => { if ($(x)) $(x).style.display = 'inline-block'; }); } };
+
+/* ═════════ 4) الدليل بشكل دليل القرار 1275 ═════════ */
+const tr = (a, f, e) => (L === 'fr' ? f : L === 'en' ? e : a);
+const FR_HEAD = 'Guide du projet pour obtenir un Diplôme/ Startup dans le cadre de l\'Arrêté Ministériel 1275';
+const FR_FOOT = 'Commission nationale de coordination du suivi de l’innovation et des incubateurs universitaires';
+const GCSS = '.gd{font-family:Arial,Tahoma,sans-serif;color:#111;font-size:13px;line-height:1.55;background:#fff}.gd h2.ax{font-size:22px;margin:0 0 12px;padding-bottom:6px;border-bottom:3px solid #e4002b;color:#111}.gd h3{font-size:15px;margin:16px 0 6px;color:#111;border-bottom:1.5px solid #e4002b;display:inline-block}.gd h4{font-size:13px;margin:8px 0 2px;color:#0a7a4f}.gd p{margin:3px 0 6px}.gd table{width:100%;border-collapse:collapse;font-size:10px;margin:6px 0}.gd td,.gd th{border:1px solid #888;padding:3px 4px;text-align:center}.gd th{background:#111;color:#fff}.gd table.data{min-width:0;background:#fff;color:#000}.gd table.data th{position:static;color:#fff;background:#111}.gd table.data tr{background:#fff}.gd .table-responsive{overflow:visible}.gd .big-num{color:#c53030}.gd img{max-width:100%}';
+const dirNow = () => (L === 'ar' ? 'rtl' : 'ltr');
+const dots = c => '<i style="display:block;width:9px;height:9px;border-radius:50%;background:' + c + ';margin-bottom:7px"></i>';
+function frameHtml() {
+  return '<div style="width:794px;height:1123px;position:relative;background:#fff;font-family:Arial,sans-serif;direction:ltr;overflow:hidden">' +
+    '<div style="position:absolute;left:20px;top:24px">' + dots('#0a8f5b') + dots('#0a8f5b') + dots('#e4002b') + '</div>' +
+    '<div style="position:absolute;left:60px;top:18px;width:78px;height:78px;border-radius:50%;background:linear-gradient(135deg,#0a8f5b,#e4002b);color:#fff;font-size:38px;text-align:center;line-height:78px">★</div>' +
+    '<div style="position:absolute;right:28px;top:24px;font-size:11px;color:#222;text-align:right;width:520px">' + FR_HEAD + '</div>' +
+    '<div style="position:absolute;right:28px;top:46px;width:170px;height:16px;background:#e4002b;border-radius:3px"></div>' +
+    '<div style="position:absolute;left:150px;right:28px;top:96px;height:2px;background:#0a8f5b"></div>' +
+    '<div style="position:absolute;left:70px;bottom:62px;font-size:11px;color:#222;width:560px">' + FR_FOOT + '</div>' +
+    '<div style="position:absolute;left:60px;right:160px;bottom:34px;height:2px;background:#0a8f5b"></div>' +
+    '<div style="position:absolute;right:30px;bottom:50px">' + dots('#e4002b') + dots('#e4002b') + dots('#e4002b') + '</div>' +
+    '<div style="position:absolute;right:30px;bottom:20px;width:120px;height:3px;background:#e4002b"></div></div>';
+}
+function coverHtml(me) {
+  const nm = esc(v('projName') || 'Project');
+  return '<div style="width:794px;height:1123px;position:relative;font-family:Arial,sans-serif;direction:ltr;overflow:hidden;background:linear-gradient(160deg,#f7dfe0 0%,#e8efe9 45%,#f4f4f4 100%)">' +
+    '<div style="position:absolute;left:-60px;top:40px;width:560px;height:620px;background:linear-gradient(160deg,rgba(150,40,60,.55),rgba(10,120,80,.55));transform:skewX(-14deg)"></div>' +
+    '<div style="position:absolute;right:50px;top:40px;font-size:46px;font-weight:bold;font-style:italic;color:#e4002b;font-family:Georgia,serif">Guide du projet</div>' +
+    '<div style="position:absolute;left:90px;right:60px;top:690px;padding:22px;background:rgba(255,255,255,.7);text-align:center"><div style="font-size:32px;font-weight:bold;color:#222;font-family:Georgia,serif">Pour obtenir un diplôme/startup</div><div style="font-size:30px;font-weight:bold;color:#222;font-family:Georgia,serif;margin-top:6px">Dans le cadre de l\'Arrêté Ministériel 1275</div>' +
+    '<div style="margin-top:22px;font-size:26px;color:#0a6e4b;font-weight:bold;direction:' + dirNow() + '">' + nm + '</div></div>' +
+    '<div style="position:absolute;left:300px;top:850px;width:12px;height:200px;background:#0a6e4b"></div><div style="position:absolute;left:325px;top:850px;width:12px;height:200px;background:#e4002b"></div><div style="position:absolute;left:350px;top:850px;width:12px;height:200px;background:#fff;border:1px solid #ddd"></div>' +
+    '<div style="position:absolute;left:60px;bottom:70px;font-size:40px;font-weight:bold;color:#222;font-family:Georgia,serif">' + esc(me.year || new Date().getFullYear()) + '</div>' +
+    '<div style="position:absolute;right:50px;bottom:70px;font-size:15px;color:#222;text-align:right;width:330px;direction:' + dirNow() + '">' + esc([me.univ, me.faculty, me.dept].filter(Boolean).join(' — ')) + '</div></div>';
+}
+async function snap(html, w, scale, bg) {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:absolute;left:-12000px;top:0;width:' + w + 'px;';
+  d.innerHTML = html; document.body.appendChild(d);
+  try { return await window.html2canvas(d, { scale: scale, backgroundColor: bg === undefined ? '#ffffff' : bg, useCORS: true }); } finally { d.remove(); }
+}
+const gdWrap = inner => '<div class="gd" dir="' + dirNow() + '" style="width:680px"><style>' + GCSS + '</style>' + inner + '</div>';
+function slices(cv) {
+  const ph = Math.floor(cv.width * 232 / 180), out = [], ctx = cv.getContext('2d');
+  const blank = y => { try { const d = ctx.getImageData(0, y, cv.width, 1).data; for (let i = 0; i < d.length; i += 16) if (d[i] < 235 || d[i + 1] < 235 || d[i + 2] < 235) return false; return true; } catch (e) { return true; } };
+  let y = 0;
+  while (y < cv.height) {
+    let end = Math.min(cv.height, y + ph);
+    if (end < cv.height) { for (let k = end; k > end - ph * 0.18; k--) if (blank(k)) { end = k; break; } }
+    const h = end - y, part = document.createElement('canvas'); part.width = cv.width; part.height = h;
+    part.getContext('2d').fillStyle = '#fff'; part.getContext('2d').fillRect(0, 0, cv.width, h);
+    part.getContext('2d').drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
+    out.push(part); y = end;
+  }
+  return out;
+}
+const stripTags = s => String(s).replace(/<[^>]+>/g, '').trim();
+function guideParts() {
+  const S = window.FSX.docSections('memoir'), me = st().memoir;
+  return { S, me, card: S[1], axes: S.slice(2, 8), annex: S[8] };
+}
+const tocItems = P => {
+  const rows = [{ t: P.card.h, ax: 1 }];
+  P.axes.forEach(a => { rows.push({ t: a.h, ax: 1, a: a }); (String(a.b).match(/<h3[^>]*>(.*?)<\/h3>/g) || []).map(stripTags).filter(x => /^\d+[\.\-]/.test(x)).forEach(x => rows.push({ t: x, ax: 0 })); });
+  if (P.annex) rows.push({ t: P.annex.h, ax: 1, annex: 1 });
+  return rows;
+};
+function dividerHtml(h) {
+  const i = h.indexOf(':'), a = i > 0 ? h.slice(0, i) : h, b = i > 0 ? h.slice(i + 1) : '';
+  return '<div style="width:794px;height:1123px;position:relative;font-family:Arial,sans-serif;direction:' + dirNow() + '"><div style="position:absolute;left:90px;right:90px;top:430px"><div style="font-size:46px;color:#111;font-weight:300">' + esc(a.trim()) + '</div><div style="font-size:50px;color:#e4002b;margin-top:14px;font-weight:bold;line-height:1.25">' + esc(b.trim()) + '</div></div><div style="position:absolute;right:70px;top:380px;width:120px;height:120px;background:#e4002b"></div><div style="position:absolute;left:150px;top:740px;width:120px;height:120px;background:#e4002b"></div></div>';
+}
+async function guidePDF() {
+  showLoading(tr('جاري إنشاء الدليل PDF...', 'Création du guide PDF...', 'Building guide PDF...'));
+  try {
+    const P = guideParts(), pdf = new window.jspdf.jsPDF('p', 'mm', 'a4');
+    const frame = (await snap(frameHtml(), 794, 1.4)).toDataURL('image/jpeg', .9);
+    const cover = (await snap(coverHtml(P.me), 794, 1.4)).toDataURL('image/jpeg', .9);
+    const render = async (title, body) => slices(await snap(gdWrap('<h2 class="ax">' + title + '</h2>' + body), 680, 1.6));
+    const cardP = await render(P.card.h, P.card.b);
+    const axP = []; for (const a of P.axes) axP.push(await render(a.h, a.b));
+    const anP = P.annex ? await render(P.annex.h, P.annex.b) : [];
+    /* ترقيم الصفحات */
+    let page = 2; const cardStart = page; page += cardP.length; const tocPage = page; page += 1;
+    const axStart = [], axDiv = [];
+    P.axes.forEach((a, i) => { axDiv.push(page); axStart.push(page); page += 1 + axP[i].length; });
+    const anStart = page;
+    const rows = tocItems(P);
+    const pageOf = r => (r.a ? axDiv[P.axes.indexOf(r.a)] : r.annex ? anStart : cardStart);
+    const tocHtml = gdWrap('<h2 class="ax">' + tr('جدول المحتويات', 'Table des matières', 'Table of contents') + '</h2>' + rows.map(r => '<div style="display:flex;justify-content:space-between;' + (r.ax ? 'font-weight:bold;border-bottom:2px solid #e4002b;margin-top:12px;font-size:15px' : 'margin-' + (dirNow() === 'rtl' ? 'right' : 'left') + ':22px;font-size:13px') + ';padding:3px 0"><span>' + esc(r.t) + '</span>' + (r.ax ? '<span>' + pageOf(r) + '</span>' : '') + '</div>').join(''));
+    const toc = slices(await snap(tocHtml, 680, 1.6))[0];
+    let n = 0;
+    const addFrame = (cv, num, png) => {
+      if (n) pdf.addPage(); n++;
+      pdf.addImage(frame, 'JPEG', 0, 0, 210, 297);
+      if (cv) { const w = 180, h = cv.height * w / cv.width; pdf.addImage(png ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', .92), png ? 'PNG' : 'JPEG', 15, 38, w, Math.min(h, 232)); }
+      if (num) { pdf.setFontSize(20); pdf.setTextColor(30); pdf.text(String(num), 10, 280); }
+    };
+    pdf.addImage(cover, 'JPEG', 0, 0, 210, 297); n = 1;
+    cardP.forEach((c, i) => addFrame(c, cardStart + i));
+    addFrame(toc, tocPage);
+    for (let i = 0; i < P.axes.length; i++) {
+      const dv = await snap(dividerHtml(P.axes[i].h), 794, 1.0, null);
+      addFrame(dv, axDiv[i], true);
+      axP[i].forEach((c, j) => addFrame(c, axDiv[i] + 1 + j));
+    }
+    anP.forEach((c, i) => addFrame(c, anStart + i));
+    pdf.save((v('projName') || 'Guide').replace(/[^\p{L}\p{N}]+/gu, '_') + '_Guide1275.pdf');
+    toast('✅ PDF', 'success');
+  } catch (e) { console.error(e); toast('PDF: ' + e.message, 'error', 6000); } finally { hideLoading(); }
+}
+function guideWord() {
+  const P = guideParts(), rows = tocItems(P), br = '<br clear="all" style="page-break-before:always">';
+  const css = GCSS.replace(/\.gd /g, '').replace(/\.gd/g, 'body') + 'h1.dv{font-size:36px;color:#e4002b;margin-top:200px}';
+  const head = '<p style="font-size:9pt;color:#555;border-bottom:2px solid #0a8f5b">' + FR_HEAD + '</p>';
+  const cover = '<div style="text-align:center;margin-top:120px"><h1 style="font-size:40px;color:#e4002b;font-style:italic">Guide du projet</h1><h2>Pour obtenir un diplôme/startup<br>Dans le cadre de l\'Arrêté Ministériel 1275</h2><h2 style="color:#0a6e4b">' + esc(v('projName')) + '</h2><p>' + esc([P.me.univ, P.me.faculty, P.me.dept, P.me.year].filter(Boolean).join(' — ')) + '</p></div>';
+  const toc = '<h2 class="ax">' + tr('جدول المحتويات', 'Table des matières', 'Table of contents') + '</h2>' + rows.map(r => '<p style="' + (r.ax ? 'font-weight:bold;border-bottom:2px solid #e4002b' : 'margin-' + (dirNow() === 'rtl' ? 'right' : 'left') + ':20px') + '">' + esc(r.t) + '</p>').join('');
+  let body = cover + br + head + '<h2 class="ax">' + P.card.h + '</h2>' + P.card.b + br + head + toc;
+  P.axes.forEach(a => { body += br + '<h1 class="dv">' + esc(a.h) + '</h1>' + br + head + '<h2 class="ax">' + a.h + '</h2>' + a.b; });
+  if (P.annex) body += br + head + '<h2 class="ax">' + P.annex.h + '</h2>' + P.annex.b;
+  const html = '\ufeff<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>' + css + '</style></head><body dir="' + dirNow() + '">' + body + '<p style="font-size:8pt;color:#555;border-top:2px solid #0a8f5b">' + FR_FOOT + '</p></body></html>';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'application/msword' })); a.download = (v('projName') || 'Guide').replace(/[^\p{L}\p{N}]+/gu, '_') + '_Guide1275.doc';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+const cont = document.querySelector('.container');
+cont.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const p = b.dataset.act.split(':');
+  if (p[1] === 'memoir' && (p[0] === 'pdf' || p[0] === 'word')) { e.stopImmediatePropagation(); e.preventDefault(); p[0] === 'pdf' ? guidePDF() : guideWord(); }
+}, true);
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
 </body>
 </html>
