@@ -1710,11 +1710,10 @@ async function callAI(prompt, type, sector) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prompt: prompt, type: type, sector: sector, lang: L })
     });
-    if (response.status === 404) throw new Error('خادم الذكاء الاصطناعي غير موجود على هذا الرابط. افتح المنصة من موقعك المنشور على Vercel');
     const raw = await response.text();
     let data;
     try { data = JSON.parse(raw); }
-    catch (e) { throw new Error('الخادم لم يرجع JSON (الرمز ' + response.status + ')'); }
+    catch (e) { throw new Error(response.status === 404 ? 'ملف الخادم api/ai.js غير موجود في موقعك (404)' : 'الخادم لم يرجع JSON (الرمز ' + response.status + ')'); }
     if (!response.ok || data.error) {
       const err = data.error || ('API Error ' + response.status);
       throw new Error(typeof err === 'string' ? err : (err.message || JSON.stringify(err)));
@@ -3810,51 +3809,136 @@ function applyStudy(sec, j) {
 function finishStudy() {
   F.guide.aiDraft = 1; fillCanvas(); ensureDeck(true); updateReadiness(); triggerAutoSave();
 }
-async function runStudy() {
-  if (!val('projName') || val('projIdea').length < 40) return toast(tr('اكتب اسم المشروع واشرح الفكرة (40 حرفاً على الأقل)', 'Nom et idée détaillée requis', 'Name and a detailed idea required'), 'warning');
-  const secs = AI_SECTIONS(), done = [], failed = [];
-  const button = document.querySelector('#fx7 [data-act="study"]'); button.disabled = true;
-  for (let i = 0; i < secs.length; i++) {
-    autoLog = '⏳ ' + (i + 1) + '/' + secs.length + ' — ' + secs[i][1]; if ($('fx-log')) $('fx-log').textContent = autoLog;
-    const res = await callAI(promptFor(secs[i]));
+/* الحقول الأساسية: بدونها لا تنطلق الدراسة */
+const BASE = () => [
+  ['projName', tr('اسم المشروع', 'Nom du projet', 'Project name'), 'text', 1],
+  ['projIdea', tr('شرح الفكرة: المشكلة، الحل، الزبائن، طريقة الربح (40 حرفاً على الأقل)', 'Idée : problème, solution, clients, revenus (40 caractères min.)', 'Idea: problem, solution, customers, revenue (40+ characters)'), 'area', 1],
+  ['where', tr('أين سينجز المشروع؟ (الولاية / المدينة)', 'Lieu du projet', 'Location'), 'text', 1],
+  ['projCapital', tr('رأس المال المتوفر (دج) — اكتب 0 إن لم يوجد', 'Apport disponible (DA), 0 si aucun', 'Available capital (DZD), 0 if none'), 'number', 1],
+  ['s1n', tr('اسم ولقب الطالب', 'Nom de l’étudiant', 'Student name'), 'text', 1],
+  ['team', tr('مهارات الفريق (من يعرف ماذا)', 'Compétences de l’équipe', 'Team skills'), 'text', 1],
+  ['s2n', tr('الطالب 02 (اختياري)', 'Étudiant 02 (facultatif)', 'Student 2 (optional)'), 'text', 0],
+  ['s3n', tr('الطالب 03 (اختياري)', 'Étudiant 03 (facultatif)', 'Student 3 (optional)'), 'text', 0],
+  ['e0n', tr('المشرف (اختياري)', 'Encadrant (facultatif)', 'Supervisor (optional)'), 'text', 0],
+  ['univ', tr('الجامعة (اختياري)', 'Université (facultatif)', 'University (optional)'), 'text', 0],
+  ['projPrice', tr('سعر البيع إن كنت تعرفه (اختياري)', 'Prix de vente (facultatif)', 'Selling price (optional)'), 'number', 0]
+];
+const baseStore = k => (['where', 's1n', 's2n', 's3n', 'e0n'].includes(k) ? [F.guide, k] : k === 'team' ? [F.idea, 'team'] : k === 'univ' ? [F.memoir, 'univ'] : null);
+const baseGet = k => { const s = baseStore(k); return s ? String(s[0][s[1]] || '') : val(k); };
+const missingBase = () => BASE().filter(f => f[3] && (!baseGet(f[0]) || (f[0] === 'projIdea' && baseGet(f[0]).length < 40)));
+const signature = () => [val('projName'), val('projIdea'), G('where'), val('projCapital')].join('|');
+let running = false, autoTimer = null;
+
+function markBase() {
+  const miss = missingBase().map(f => f[0]);
+  BASE().forEach(f => {
+    const el = document.querySelector('#fx7 [data-base="' + f[0] + '"]');
+    if (el && f[3]) el.style.borderColor = miss.includes(f[0]) ? 'var(--d)' : 'var(--s)';
+  });
+  const c = $('fx-miss');
+  if (c) c.innerHTML = miss.length ? '⚠️ ' + tr('باقي ', 'Restant : ', 'Remaining: ') + miss.length + tr(' حقول أساسية', ' champs obligatoires', ' required fields')
+    : '✅ ' + tr('الحقول الأساسية كاملة', 'Champs obligatoires remplis', 'Required fields complete');
+}
+/* تنطلق وحدها عندما تكتمل الحقول ويتوقف الطالب عن الكتابة */
+function scheduleAuto() {
+  clearTimeout(autoTimer);
+  if (running || missingBase().length || G('autoSig') === signature()) return;
+  autoTimer = setTimeout(() => {
+    const a = document.activeElement;
+    if (a && a.dataset && a.dataset.base) return;
+    if ($('fx7').classList.contains('active')) runStudy();
+  }, 2500);
+}
+const wait = ms => new Promise(r => setTimeout(r, window.FSX_FAST ? 10 : ms));
+const say = text => { autoLog = text; const el = $('fx-log'); if (el) { el.style.display = 'block'; el.textContent = text; } };
+async function askSection(sec, label) {
+  let last;
+  for (let n = 0; n < 3; n++) {
+    const res = await callAI(promptFor(sec));
     try {
-      if (res.startsWith('❌')) throw new Error(res.replace('❌ ', ''));
-      applyStudy(secs[i][0], parseJson(res)); done.push(secs[i][1]);
-    } catch (e) { failed.push(secs[i][1] + ': ' + e.message); if (!done.length) break; }
+      if (res.startsWith('❌')) throw new Error(res.replace(/❌\s*/g, ''));
+      return parseJson(res);
+    } catch (e) {
+      last = e;
+      /* خطأ في المفتاح أو ملف الخادم: لا فائدة من الإعادة */
+      if (/API key|GEMINI_API_KEY|404|403/i.test(e.message) || n === 2) break;
+      say(label + ' — ' + tr('محاولة جديدة...', 'nouvel essai...', 'retrying...'));
+      await wait(n ? 15000 : 5000);
+    }
   }
-  if (done.length) finishStudy();
-  autoLog = (done.length ? '✅ ' + done.join(' • ') : '') + (failed.length ? '\n❌ ' + failed.join('\n❌ ') : '');
-  render('fx7');
+  throw last;
+}
+async function diagnoseAI() {
+  try {
+    const d = await (await fetch('/api/ai?test=1')).json();
+    if (d.ok) return tr('فحص الخادم: يعمل ✅ — أعد المحاولة بعد دقيقة.', 'Serveur OK, réessayez dans une minute.', 'Server OK, retry in a minute.');
+    return tr('فحص الخادم: ', 'Diagnostic : ', 'Diagnostic: ') + (d.error || (d.hasKey === false ? 'GEMINI_API_KEY ✖' : JSON.stringify(d)));
+  } catch (e) { return tr('تعذر فحص الخادم /api/ai', 'Serveur /api/ai injoignable', 'Cannot reach /api/ai'); }
+}
+async function runStudy() {
+  if (running) return;
+  const miss = missingBase();
+  if (miss.length) {
+    markBase();
+    const el = document.querySelector('#fx7 [data-base="' + miss[0][0] + '"]'); if (el) el.focus();
+    return toast(tr('أكمل أولاً: ', 'Remplissez : ', 'Fill in: ') + miss[0][1], 'warning', 5000);
+  }
+  running = true; clearTimeout(autoTimer);
+  document.querySelectorAll('#fx7 [data-base], #fx7 [data-act="study"]').forEach(el => { el.disabled = true; });
+  const secs = AI_SECTIONS(), done = [], failed = [];
+  try {
+    for (let i = 0; i < secs.length; i++) {
+      const label = '⏳ ' + (i + 1) + '/' + secs.length + ' — ' + secs[i][1]; say(label);
+      try { applyStudy(secs[i][0], await askSection(secs[i], label)); done.push(secs[i][1]); }
+      catch (e) { failed.push(secs[i][1] + ': ' + e.message); if (!done.length) break; }
+    }
+    if (done.length) finishStudy();
+    if (done.length === secs.length) F.guide.autoSig = signature();
+    autoLog = (done.length ? '✅ ' + done.join(' • ') : '') + (failed.length ? '\n❌ ' + failed.join('\n❌ ') + '\n' + await diagnoseAI() : '');
+    triggerAutoSave();
+  } finally { running = false; render('fx7'); }
+}
+function resultsCard() {
+  const M = model();
+  if (!M.hasData) return '';
+  const y1 = M.years[0], y5 = M.years[4];
+  return card('📈 ' + tr('النتائج المحسوبة', 'Résultats calculés', 'Results'), table([tr('المؤشر', 'Indicateur', 'Indicator'), 'DZD'], [
+    [tr('رقم الأعمال — السنة 1', 'CA an 1', 'Revenue Y1'), fmt(y1.ca)], [tr('النتيجة الصافية — السنة 1', 'Résultat an 1', 'Net Y1'), fmt(y1.net)],
+    [tr('رقم الأعمال — السنة 5', 'CA an 5', 'Revenue Y5'), fmt(y5.ca)], [tr('النتيجة الصافية — السنة 5', 'Résultat an 5', 'Net Y5'), fmt(y5.net)],
+    [tr('رأس المال المقدَّر', 'Capital estimé', 'Estimated capital'), fmt(M.need)], [tr('التمويل الناقص', 'Besoin restant', 'Funding gap'), fmt(Math.max(0, M.gap))]]) +
+    '<ul>' + diagnose().map(x => '<li>' + x + '</li>').join('') + '</ul>');
 }
 function renderAuto() {
-  const inp = (id_, label, type, v) => '<div style="margin-bottom:10px"><label>' + label + '</label>' + (type === 'area'
-    ? '<textarea rows="7" data-base="' + id_ + '">' + esc(v) + '</textarea>' : '<input type="' + type + '" data-base="' + id_ + '" value="' + esc(v) + '">') + '</div>';
+  const one = f => '<div style="margin-bottom:10px;' + (f[0] === 'projIdea' ? 'grid-column:1/-1' : '') + '"><label>' + f[1] + (f[3] ? ' <span style="color:var(--d)">*</span>' : '') + '</label>' +
+    (f[2] === 'area' ? '<textarea rows="6" data-base="' + f[0] + '">' + esc(baseGet(f[0])) + '</textarea>' : '<input type="' + f[2] + '" data-base="' + f[0] + '" value="' + esc(baseGet(f[0])) + '">') + '</div>';
   const C = completeness(), total = Math.round(C.reduce((s, x) => s + x.pct, 0) / C.length);
-  return card('✨ ' + tr('اشرح فكرتك والمنصة تُعدّ الدراسة', 'Décrivez votre idée, la plateforme prépare l’étude', 'Describe your idea, get the study'),
-    inp('projName', tr('اسم المشروع *', 'Nom du projet *', 'Project name *'), 'text', val('projName')) +
-    inp('projIdea', tr('شرح الفكرة * (المشكلة، الحل، الزبائن، طريقة الربح)', 'Idée * (problème, solution, clients, revenus)', 'Idea * (problem, solution, customers, revenue)'), 'area', val('projIdea')) +
-    '<div class="grid">' + inp('where', tr('أين سينجز المشروع؟', 'Lieu', 'Location'), 'text', G('where')) + inp('projCapital', tr('رأس المال المتوفر (دج)', 'Apport disponible (DA)', 'Available capital (DZD)'), 'number', val('projCapital')) +
-    inp('team', tr('الفريق ومهارات كل عضو', 'Équipe et compétences', 'Team and skills'), 'text', F.idea.team || '') + inp('projPrice', tr('سعر البيع إن كنت تعرفه', 'Prix de vente (facultatif)', 'Selling price (optional)'), 'number', val('projPrice')) + '</div>' +
+  setTimeout(markBase, 0);
+  return card('✨ ' + tr('املأ المعلومات الأساسية، والمنصة تعمل الباقي', 'Remplissez l’essentiel, la plateforme fait le reste', 'Fill the basics, the platform does the rest'),
+    note(tr('عند اكتمال الحقول ذات * تنطلق الدراسة وحدها: الدليل، السوق، الجداول المالية والعرض التقديمي.', 'Dès que les champs * sont remplis, l’étude démarre : guide, marché, finances et pitch deck.', 'Once the * fields are filled, the study starts: guide, market, finances and pitch deck.')) +
+    '<div class="grid">' + BASE().map(one).join('') + '</div><p id="fx-miss" style="font-weight:bold"></p>' +
     '<div class="toolbar">' + btn('study', '🚀 ' + tr('أنجز الدراسة الكاملة', 'Lancer l’étude complète', 'Run the full study'), 'btn-ai') + '</div>' +
     '<div class="result" id="fx-log" style="white-space:pre-wrap;display:' + (autoLog ? 'block' : 'none') + '">' + esc(autoLog) + '</div>' +
-    note(tr('تُملأ الخانات الفارغة فقط. الأرقام والنصوص المقترحة فرضيات: راجعها وتأكد منها ميدانياً قبل تقديمها للجنة.', 'Seuls les champs vides sont remplis. Ce sont des hypothèses à vérifier sur le terrain.', 'Only empty fields are filled. Treat them as assumptions to verify.'))) +
-    card(tr('ملفك الآن: ', 'Votre dossier : ', 'Your file: ') + total + '%', '<div class="toolbar">' + [['step:check', '✅ ' + tr('ما ينقص', 'Manquants', 'Missing')], ['go:fx4', '⚖️ ' + tr('القوائم المالية', 'États financiers', 'Statements')], ['view:memoir', '👁 ' + tr('المذكرة', 'Mémoire', 'Thesis')], ['pdf:memoir', '📄 PDF'], ['word:memoir', '📝 Word'], ['ppt', '🎤 Pitch Deck PPT']]
-      .map(x => btn(x[0] === 'step:check' ? 'goguide' : x[0], x[1], 'btn-success')).join('') + '</div><div id="fx-preview7" style="display:none;overflow-x:auto"></div>') +
-    card('🔁 ' + tr('إذا لم يعمل الذكاء الاصطناعي', 'Si l’IA ne répond pas', 'If the AI is unavailable'),
-      note(tr('انسخ الطلب، ألصقه في أي مساعد ذكي، ثم ألصق الرد هنا.', 'Copiez la demande dans un assistant IA, puis collez la réponse ici.', 'Copy the prompt into any AI assistant, then paste the answer here.')) +
-      '<div class="toolbar">' + btn('copyprompt', '📋 ' + tr('نسخ الطلب', 'Copier la demande', 'Copy prompt')) + '</div><textarea rows="4" id="fx-paste"></textarea><div class="toolbar">' + btn('paste', '⬇️ ' + tr('تعبئة المنصة من الرد', 'Remplir la plateforme', 'Fill the platform'), 'btn-success') + '</div>');
+    note(tr('الأرقام والنصوص المقترحة فرضيات: راجعها وتأكد منها قبل تقديمها للجنة.', 'Les propositions sont des hypothèses à vérifier.', 'Suggestions are assumptions to verify.'))) +
+    resultsCard() +
+    card('📤 ' + tr('ملفك: ', 'Votre dossier : ', 'Your file: ') + total + '%', '<div class="toolbar">' + [['goguide', '✅ ' + tr('ما ينقص', 'Manquants', 'Missing')], ['go:fx4', '⚖️ ' + tr('القوائم المالية', 'États financiers', 'Statements')], ['view:memoir', '👁 ' + tr('الدليل / المذكرة', 'Mémoire', 'Thesis')], ['pdf:memoir', '📄 PDF'], ['word:memoir', '📝 Word'], ['ppt', '🎤 ' + tr('العرض التقديمي', 'Pitch Deck', 'Pitch Deck') + ' PPT']]
+      .map(x => btn(x[0], x[1], 'btn-success')).join('') + '</div><div id="fx-preview7" style="display:none;overflow-x:auto"></div>') +
+    '<details class="card"><summary>' + tr('خيار احتياطي: التعبئة اليدوية إذا لم يعمل الذكاء الاصطناعي', 'Secours : remplissage manuel', 'Fallback: manual fill') + '</summary>' +
+      note(tr('1) اضغط «نسخ الطلب». 2) ألصقه في أي مساعد ذكي. 3) ألصق رده هنا ثم اضغط التعبئة.', 'Copiez la demande, collez-la dans un assistant IA, puis collez sa réponse ici.', 'Copy the prompt into an AI assistant, then paste its answer here.')) +
+      '<div class="toolbar">' + btn('copyprompt', '📋 ' + tr('نسخ الطلب', 'Copier la demande', 'Copy prompt')) + '</div><textarea rows="4" id="fx-paste"></textarea><div class="toolbar">' + btn('paste', '⬇️ ' + tr('تعبئة المنصة من الرد', 'Remplir la plateforme', 'Fill the platform'), 'btn-success') + '</div></details>';
 }
 function autoEdit(e) {
   const k = (e.target.dataset || {}).base;
   if (!k) return e.target.id === 'fx-paste';
-  if (k === 'where') F.guide.where = e.target.value; else if (k === 'team') F.idea.team = e.target.value; else $(k).value = e.target.value;
-  triggerAutoSave(); return true;
+  const st = baseStore(k);
+  if (st) st[0][st[1]] = e.target.value; else $(k).value = e.target.value;
+  triggerAutoSave(); markBase(); scheduleAuto(); return true;
 }
 function autoClick(act) {
   if (act === 'study') runStudy();
   if (act === 'goguide') { step = 'check'; showTab('fx0'); }
   if (act === 'copyprompt') navigator.clipboard.writeText(fullPrompt()).then(() => toast(tr('تم النسخ', 'Copié', 'Copied'), 'success'), () => { $('fx-paste').value = fullPrompt(); $('fx-paste').select(); });
   if (act === 'paste') {
+    if (!$('fx-paste').value.trim()) return toast(tr('ألصق رد المساعد في الخانة أولاً', 'Collez d’abord la réponse', 'Paste the answer first'), 'warning');
     try {
       const j = parseJson($('fx-paste').value); let n = 0;
       AI_SECTIONS().forEach(sec => { if (j[sec[0]]) n += applyStudy(sec[0], j[sec[0]]); });
@@ -3938,6 +4022,7 @@ function onEdit(e) {
   if (g === 'guide' && k.indexOf('unc_') === 0 && $('fx-inno')) $('fx-inno').textContent = innovationType() || '—';
 }
 container.addEventListener('input', onEdit);
+container.addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.base) scheduleAuto(); });
 container.addEventListener('change', onEdit);
 container.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
