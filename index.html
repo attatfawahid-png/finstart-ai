@@ -1710,9 +1710,17 @@ async function callAI(prompt, type, sector) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prompt: prompt, type: type, sector: sector, lang: L })
     });
-    const data = await response.json();
-    if (!response.ok || data.error) throw new Error(data.error || 'API Error');
-    return data.result;
+    if (response.status === 404) throw new Error('خادم الذكاء الاصطناعي غير موجود على هذا الرابط. افتح المنصة من موقعك المنشور على Vercel');
+    const raw = await response.text();
+    let data;
+    try { data = JSON.parse(raw); }
+    catch (e) { throw new Error('الخادم لم يرجع JSON (الرمز ' + response.status + ')'); }
+    if (!response.ok || data.error) {
+      const err = data.error || ('API Error ' + response.status);
+      throw new Error(typeof err === 'string' ? err : (err.message || JSON.stringify(err)));
+    }
+    if (!data.result) throw new Error('رد فارغ من الخادم');
+    return typeof data.result === 'string' ? data.result : JSON.stringify(data.result);
   } catch (e) { return "❌ خطأ في الاتصال بالذكاء الاصطناعي: " + e.message; }
 }
 async function askAI(event) {
@@ -1783,7 +1791,8 @@ async function aiGenerateSWOT(event) {
   const restore = setButtonLoading(btn, '⏳ جاري التحليل...');
   const result = await callAI(idea, 'swot');
   try {
-    const parsed = JSON.parse(result.replace(/```json/gi, '').replace(/```/gi, '').trim());
+    if (result.startsWith('❌')) { restore(); return toast(esc(result), 'error', 10000); }
+    const parsed = JSON.parse(result.slice(result.indexOf('{'), result.lastIndexOf('}') + 1));
     const fillList = function(id, arr) {
       let html = '';
       if (Array.isArray(arr)) arr.forEach(function(item) { html += '<li>' + esc(item) + '</li>'; });
@@ -2858,5 +2867,1121 @@ window.addEventListener('load', function () {
   #new-mobile-app{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px)) !important;}
 }
 </style>
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   FinStart DZ — وحدة الخصائص الجديدة (finstart-addon.js)
+   تُحمَّل بسطر واحد قبل </body> مباشرة، ولا تحذف أي شيء من المنصة.
+   ═══════════════════════════════════════════════════════════════ */
+(function () {
+'use strict';
+if (window.FSX) return;
+
+const tr = (a, f, e) => (L === 'fr' ? f : L === 'en' ? e : a);
+const $ = id => document.getElementById(id);
+const val = id => (($(id) || {}).value || '').toString().trim();
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+const nl = s => esc(s).replace(/\n/g, '<br>');
+const YEARS = [1, 2, 3, 4, 5];
+
+const blank = () => ({
+  idea: {}, lean: {}, market: {}, pestel: {}, memoir: {}, expert: {}, guide: {},
+  fin: { growth: 20, tax: 26, exempt: 0, clientDays: 0, supplierDays: 0, stockDays: 30, reserve: 3, safety: 10, loan: 'no' }
+});
+let F = blank();
+const get = p => { const [g, k] = p.split('.'); const v = F[g][k]; return v == null ? '' : v; };
+
+/* ───────── الحفظ: نضيف بياناتنا إلى نظام الحفظ الأصلي ───────── */
+const _collect = window.collectState, _restore = window.restoreState, _clear = window.clearAllData;
+window.collectState = function () { const d = _collect(); d.fx = F; return d; };
+window.restoreState = function (d) {
+  const b = blank(), x = (d && d.fx) || {};
+  Object.keys(b).forEach(g => Object.assign(b[g], x[g] || {}));
+  F = b;
+  _restore(d);
+  renderAll();
+};
+window.clearAllData = function () { F = blank(); _clear(); renderAll(); };
+
+/* ───────── عناصر الواجهة ───────── */
+function field(path, label, type, extra) {
+  const v = esc(get(path));
+  const ph = extra && extra.ph ? ' placeholder="' + esc(extra.ph) + '"' : '';
+  let c;
+  if (type === 'area') c = '<textarea rows="3" data-fx="' + path + '"' + ph + '>' + v + '</textarea>';
+  else if (type === 'select') c = '<select data-fx="' + path + '">' + extra.options.map(o =>
+    '<option value="' + o[0] + '"' + (String(get(path)) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+  else c = '<input type="' + (type || 'text') + '" data-fx="' + path + '" value="' + v + '"' + ph + '>';
+  return '<div style="margin-bottom:10px;"><label>' + label + '</label>' + c + '</div>';
+}
+const card = (title, body) => '<div class="card"><h2>' + title + '</h2>' + body + '</div>';
+const btn = (act, label, cls) => '<button type="button" class="btn ' + (cls || 'btn-primary') + '" data-act="' + act + '">' + label + '</button>';
+const table = (head, rows) => '<div class="table-responsive"><table class="data"><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr>' +
+  rows.map(r => '<tr' + (r.b ? ' style="font-weight:bold"' : '') + '>' + (r.c || r).map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';
+
+/* ───────── 1) الفكرة وقابليتها ───────── */
+const CRIT = () => [
+  ['pain', tr('المشكلة حقيقية ومتكررة', 'Problème réel et fréquent', 'Real, frequent problem'), 20],
+  ['demand', tr('عملاء أكدوا أنهم سيدفعون', 'Des clients prêts à payer', 'Customers willing to pay'), 20],
+  ['size', tr('حجم السوق كافٍ', 'Taille du marché suffisante', 'Market big enough'), 15],
+  ['diff', tr('تميّز واضح عن البدائل', 'Différenciation claire', 'Clear differentiation'), 15],
+  ['tech', tr('قابلية التنفيذ التقني', 'Faisabilité technique', 'Technical feasibility'), 10],
+  ['team', tr('الفريق يملك المهارات', 'Compétences de l’équipe', 'Team skills'), 10],
+  ['legal', tr('لا عوائق قانونية كبيرة', 'Pas d’obstacle juridique majeur', 'No major legal barrier'), 10]
+];
+function feasibility() {
+  let s = 0, answered = 0; const weak = [];
+  CRIT().forEach(([k, label, w]) => {
+    const v = num(F.idea['s_' + k]);
+    if (v) { answered++; s += w * (v - 1) / 4; if (v <= 2) weak.push(label); }
+  });
+  return { score: Math.round(s), answered, total: CRIT().length, weak };
+}
+function verdict(r) {
+  if (r.answered < r.total) return tr('أجيبي عن كل المعايير للحصول على النتيجة', 'Répondez à tous les critères', 'Answer every criterion') + ' (' + r.answered + '/' + r.total + ')';
+  const v = r.score >= 70 ? tr('واعدة', 'Prometteuse', 'Promising') : r.score >= 45 ? tr('تحتاج تحسيناً', 'À améliorer', 'Needs work') : tr('عالية المخاطر', 'Très risquée', 'High risk');
+  return r.score + '% — ' + v + (r.weak.length ? '<br><small>' + tr('نقاط يجب العمل عليها: ', 'Points faibles : ', 'Weak points: ') + r.weak.join('، ') + '</small>' : '');
+}
+function renderIdea() {
+  const scale = [['', '—'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']];
+  return card('1️⃣ ' + tr('إدخال الفكرة', 'Votre idée', 'Your idea'),
+    '<p style="font-size:12px;color:var(--muted)">' + tr('اسم المشروع ووصف الفكرة يؤخذان من تبويب «معلومات».', 'Le nom et l’idée viennent de l’onglet « Infos ».', 'Name and idea come from the Info tab.') + '</p>' +
+    field('idea.problem', tr('المشكلة', 'Problème', 'Problem'), 'area') +
+    field('idea.solution', tr('الحل المقترح', 'Solution', 'Solution'), 'area') +
+    field('idea.innovation', tr('الجانب الابتكاري', 'Aspect innovant', 'Innovation'), 'area') +
+    field('idea.team', tr('فريق العمل (الأسماء والأدوار)', 'Équipe (noms et rôles)', 'Team (names and roles)'), 'area')) +
+  card('2️⃣ ' + tr('تحليل قابلية الفكرة', 'Analyse de faisabilité', 'Feasibility analysis'),
+    '<p style="font-size:12px;color:var(--muted)">' + tr('تقييم ذاتي من 1 (ضعيف) إلى 5 (قوي). ليس تنبؤاً بالنجاح.', 'Auto-évaluation de 1 à 5, pas une prédiction.', 'Self-assessment from 1 to 5, not a prediction.') + '</p>' +
+    '<div class="grid">' + CRIT().map(c => field('idea.s_' + c[0], c[1], 'select', { options: scale })).join('') + '</div>' +
+    '<div class="result" id="fx-score">' + verdict(feasibility()) + '</div>' +
+    '<div class="toolbar">' + btn('aiIdea', '🤖 ' + tr('تحليل بالذكاء الاصطناعي', 'Analyse IA', 'AI analysis'), 'btn-ai') + '</div>' +
+    '<div class="result" id="fx-ai-idea" style="display:' + (F.idea.ai ? 'block' : 'none') + ';white-space:pre-wrap">' + esc(F.idea.ai || '') + '</div>');
+}
+
+/* ───────── 3) النموذج المناسب + 4) Lean Canvas ───────── */
+const MODELS = () => ({
+  saas: [tr('اشتراك SaaS', 'Abonnement SaaS', 'SaaS subscription'), tr('اشتراك شهري أو سنوي', 'Abonnement mensuel ou annuel', 'Monthly or yearly subscription')],
+  product: [tr('بيع مباشر للمنتج', 'Vente directe', 'Direct sales'), tr('هامش على كل وحدة مباعة', 'Marge par unité', 'Margin per unit')],
+  hybrid: [tr('جهاز + اشتراك', 'Matériel + abonnement', 'Hardware + subscription'), tr('بيع الجهاز ثم اشتراك صيانة ومنصة', 'Vente puis abonnement', 'Device sale then subscription')],
+  market: [tr('سوق إلكتروني (وساطة)', 'Marketplace', 'Marketplace'), tr('عمولة على كل معاملة', 'Commission par transaction', 'Commission per transaction')],
+  freemium: ['Freemium', tr('نسخة مجانية + ميزات مدفوعة', 'Gratuit + options payantes', 'Free tier + paid features')],
+  service: [tr('خدمة / استشارة', 'Service / conseil', 'Service / consulting'), tr('سعر لكل مهمة أو عقد', 'Tarif par mission', 'Fee per project')],
+  license: [tr('ترخيص للمؤسسات', 'Licence B2B / B2G', 'B2B / B2G licence'), tr('عقود سنوية مع المؤسسات والهيئات', 'Contrats annuels', 'Annual institutional contracts')]
+});
+function suggestModel() {
+  const i = F.idea, type = val('projType');
+  if (i.two === 'yes') return 'market';
+  if (type === 'hardware') return i.recur === 'yes' ? 'hybrid' : 'product';
+  if (type === 'hybrid') return 'hybrid';
+  if (i.cust === 'b2g') return 'license';
+  if (i.cust === 'b2c' && i.recur === 'yes') return 'freemium';
+  if (i.recur === 'yes') return 'saas';
+  return 'service';
+}
+const LEAN = () => [
+  ['problem', tr('المشكلة', 'Problème', 'Problem')], ['segments', tr('شرائح العملاء', 'Segments clients', 'Customer segments')],
+  ['uvp', tr('القيمة الفريدة', 'Proposition unique', 'Unique value')], ['solution', tr('الحل', 'Solution', 'Solution')],
+  ['channels', tr('القنوات', 'Canaux', 'Channels')], ['revenue', tr('مصادر الإيراد', 'Revenus', 'Revenue streams')],
+  ['costs', tr('هيكل التكاليف', 'Coûts', 'Cost structure')], ['metrics', tr('المؤشرات الرئيسية', 'Indicateurs clés', 'Key metrics')],
+  ['advantage', tr('الميزة غير القابلة للتقليد', 'Avantage déloyal', 'Unfair advantage')]
+];
+function fillCanvas() {
+  const i = F.idea, m = MODELS()[F.idea.model || suggestModel()];
+  const costs = fixedItems.map(x => x.name).filter(Boolean).concat(emps.length ? [tr('الأجور', 'Salaires', 'Salaries')] : [], bomItems.length ? [tr('المواد والمكونات', 'Matières', 'Materials')] : []);
+  const auto = { problem: i.problem, solution: i.solution, uvp: i.innovation, segments: val('projTarget'), revenue: m[0] + ': ' + m[1], costs: costs.join('، ') };
+  Object.keys(auto).forEach(k => { if (!F.lean[k] && auto[k]) F.lean[k] = auto[k]; });
+  const bmc = { bmc2: tr('تطوير المنتج، التسويق، خدمة العملاء', 'Développement, marketing, support', 'Development, marketing, support'), bmc3: [i.solution, i.innovation].filter(Boolean).join('\n'), bmc4: val('projTarget'), bmc8: auto.revenue, bmc9: auto.costs };
+  Object.keys(bmc).forEach(k => { if ($(k) && !$(k).value && bmc[k]) $(k).value = bmc[k]; });
+  updateReadiness();
+}
+function renderModel() {
+  const yn = [['', '—'], ['yes', tr('نعم', 'Oui', 'Yes')], ['no', tr('لا', 'Non', 'No')]];
+  const M = MODELS(), s = suggestModel();
+  return card('3️⃣ ' + tr('اختيار النموذج المناسب', 'Choisir le modèle', 'Choose the model'),
+    '<div class="grid3">' +
+    field('idea.cust', tr('من هو العميل؟', 'Client ?', 'Customer?'), 'select', { options: [['', '—'], ['b2c', 'B2C'], ['b2b', 'B2B'], ['b2g', 'B2G']] }) +
+    field('idea.recur', tr('هل الاستعمال متكرر؟', 'Usage récurrent ?', 'Recurring use?'), 'select', { options: yn }) +
+    field('idea.two', tr('هل تربطين بين طرفين (بائع/مشتري)؟', 'Deux parties à relier ?', 'Two-sided?'), 'select', { options: yn }) + '</div>' +
+    '<div class="result">💡 ' + tr('الاقتراح: ', 'Suggestion : ', 'Suggestion: ') + '<strong>' + M[s][0] + '</strong> — ' + M[s][1] + '</div>' +
+    field('idea.model', tr('النموذج المعتمد', 'Modèle retenu', 'Chosen model'), 'select', { options: [['', tr('الاقتراح', 'Suggestion', 'Suggested')]].concat(Object.keys(M).map(k => [k, M[k][0]])) })) +
+  card('4️⃣ Lean Canvas & BMC',
+    '<div class="toolbar">' + btn('fill', '✨ ' + tr('ملء الخانات الفارغة من بياناتي', 'Remplir depuis mes données', 'Fill from my data'), 'btn-success') +
+    btn('goBMC', '🧩 ' + tr('فتح BMC', 'Ouvrir BMC', 'Open BMC'), 'btn-primary') + '</div>' +
+    '<div class="grid3">' + LEAN().map(x => field('lean.' + x[0], x[1], 'area')).join('') + '</div>');
+}
+
+/* ───────── 5) دراسة السوق + SWOT + PESTEL ───────── */
+function sizing() {
+  const m = F.market, spend = num(m.spend) || num(val('projPrice'));
+  const tam = num(m.population) * spend * (num(m.freq) || 1);
+  const sam = tam * num(m.samPct) / 100, som = sam * num(m.somPct) / 100;
+  return { tam, sam, som, units: spend ? som / spend : 0 };
+}
+function sizingHtml() {
+  const z = sizing(), planned = num(val('projUnits'));
+  return '<div class="grid3"><div class="result">TAM<br><strong>' + fmt(z.tam) + ' دج</strong></div><div class="result">SAM<br><strong>' + fmt(z.sam) +
+    ' دج</strong></div><div class="result">SOM<br><strong>' + fmt(z.som) + ' دج</strong></div></div>' +
+    (z.units && planned > z.units ? '<p class="big-num">⚠️ ' + tr('مبيعات السنة الأولى المتوقعة أكبر من حصتك الممكنة (SOM): ', 'Ventes prévues supérieures au SOM : ', 'Planned sales exceed SOM: ') + fmt(planned) + ' > ' + fmt(z.units) + '</p>' : '');
+}
+const MK = () => [
+  ['segment', tr('الشريحة المستهدفة', 'Segment cible', 'Target segment')], ['persona', tr('شخصية العميل النموذجي', 'Persona', 'Persona')],
+  ['demand', tr('تحليل الطلب', 'Analyse de la demande', 'Demand')], ['supply', tr('تحليل العرض والمنافسين', 'Offre et concurrents', 'Supply and competitors')],
+  ['survey', tr('نتائج الاستبيان / المقابلات', 'Résultats d’enquête', 'Survey results')], ['source', tr('مصادر الأرقام', 'Sources des chiffres', 'Sources')],
+  ['product', tr('المنتج (4P)', 'Produit', 'Product')], ['price', tr('السعر', 'Prix', 'Price')], ['place', tr('التوزيع', 'Distribution', 'Place')], ['promo', tr('الترويج', 'Promotion', 'Promotion')]
+];
+const PESTEL = () => [
+  ['p', tr('سياسي', 'Politique', 'Political'), tr('هل توجد برامج دعم أو سياسات تخص القطاع؟', 'Programmes de soutien ?', 'Support programmes?')],
+  ['ec', tr('اقتصادي', 'Économique', 'Economic'), tr('التضخم، القدرة الشرائية، سعر الصرف على المكونات', 'Inflation, pouvoir d’achat, change', 'Inflation, purchasing power, FX')],
+  ['s', tr('اجتماعي', 'Socioculturel', 'Social'), tr('عادات العملاء ومدى تقبّلهم', 'Habitudes et acceptation', 'Habits and acceptance')],
+  ['t', tr('تكنولوجي', 'Technologique', 'Technological'), tr('الإنترنت، الدفع الإلكتروني، التقنيات المستعملة', 'Internet, e-paiement', 'Internet, e-payment')],
+  ['en', tr('بيئي', 'Environnemental', 'Environmental'), tr('النفايات، الطاقة، الأثر البيئي', 'Déchets, énergie', 'Waste, energy')],
+  ['l', tr('قانوني', 'Légal', 'Legal'), tr('السجل التجاري، حماية المعطيات الشخصية، الرخص', 'Registre, données personnelles', 'Registration, data protection')]
+];
+const SW = () => [['swotS', tr('نقاط القوة', 'Forces', 'Strengths')], ['swotW', tr('نقاط الضعف', 'Faiblesses', 'Weaknesses')], ['swotO', tr('الفرص', 'Opportunités', 'Opportunities')], ['swotT', tr('التهديدات', 'Menaces', 'Threats')]];
+const listText = id => Array.from(($(id) || document.createElement('ul')).querySelectorAll('li')).map(li => li.textContent).join('\n');
+function renderMarketStudy() {
+  return card('5️⃣ ' + tr('دراسة السوق', 'Étude de marché', 'Market study'),
+    '<div class="grid">' + field('market.population', tr('عدد العملاء المحتملين إجمالاً', 'Clients potentiels (total)', 'Total potential customers'), 'number') +
+    field('market.spend', tr('متوسط إنفاق العميل (دج) — فارغ = سعر البيع', 'Dépense moyenne (DA)', 'Average spend (DA)'), 'number') +
+    field('market.freq', tr('مرات الشراء في السنة', 'Achats par an', 'Purchases per year'), 'number', { ph: '1' }) +
+    field('market.samPct', tr('النسبة التي يمكنك خدمتها SAM %', 'SAM %', 'SAM %'), 'number') +
+    field('market.somPct', tr('الحصة الممكن كسبها SOM %', 'SOM %', 'SOM %'), 'number') + '</div>' +
+    '<div id="fx-sizing">' + sizingHtml() + '</div>' +
+    '<div class="grid">' + MK().map(x => field('market.' + x[0], x[1], 'area')).join('') + '</div>') +
+  card('🧠 SWOT', '<p style="font-size:12px;color:var(--muted)">' + tr('عنصر في كل سطر.', 'Un élément par ligne.', 'One item per line.') + '</p><div class="grid">' +
+    SW().map(x => '<div><label>' + x[1] + '</label><textarea rows="4" data-swot="' + x[0] + '">' + esc(listText(x[0])) + '</textarea></div>').join('') + '</div>') +
+  card('🌍 PESTEL', '<div class="grid">' + PESTEL().map(x => field('pestel.' + x[0], x[1], 'area', { ph: x[2] })).join('') + '</div>');
+}
+
+/* ───────── المحرك المالي: TCR + Bilan + رأس المال ───────── */
+function model(factor) {
+  factor = factor || 1;
+  const f = F.fin;
+  const U = num(val('projUnits')), P = num(val('projPrice')), inf = num(val('inflationRate')) / 100, g = num(f.growth) / 100;
+  const assets = investItems.map((i, n) => { const cat = F.guide['cat_' + n] || 'other'; return { name: i.name || '—', cat, total: num(i.cost) * num(i.qty), years: cat === 'land' ? 0 : num(i.dep) }; });
+  const capex = assets.reduce((s, a) => s + a.total, 0);
+  const unitCost = bomItems.reduce((s, i) => s + num(i.cost) * num(i.qty), 0);
+  const lines = [{ name: F.guide.pA_name || tr('المنتج أ', 'Produit A', 'Product A'), units: U, price: P, cost: unitCost }]
+    .concat(['B', 'C'].map(k => ({ name: F.guide['p' + k + '_name'] || tr('المنتج ', 'Produit ', 'Product ') + k, units: num(F.guide['p' + k + '_units']), price: num(F.guide['p' + k + '_price']), cost: num(F.guide['p' + k + '_cost']) })).filter(x => x.units && x.price));
+  const caBase = lines.reduce((s, x) => s + x.units * x.price, 0), matBase = lines.reduce((s, x) => s + x.units * x.cost, 0);
+  const staff = emps.map(e => ({ role: e.role || '—', count: num(e.count), salary: num(e.salary) }));
+  const wagesY1 = staff.reduce((s, e) => s + e.count * e.salary * 12, 0);
+  const otherY1 = fixedItems.reduce((s, i) => s + num(i.cost) * 12, 0);
+  const equity = num(val('projCapital'));
+  const loan = f.loan === 'yes' ? num(val('loanAmount')) : 0;
+  /* جدول القرض السنوي */
+  const r = num(val('loanRate')) / 1200, months = Math.round((num(val('loanYears')) || 1) * 12);
+  const pay = !loan ? 0 : r ? loan * r / (1 - Math.pow(1 + r, -months)) : loan / months;
+  let bal = loan, m = 0;
+  const debt = YEARS.map(() => {
+    let interest = 0, principal = 0;
+    for (let k = 0; k < 12 && m < months && loan; k++, m++) { const it = bal * r; const pr = Math.min(bal, pay - it); interest += it; principal += pr; bal -= pr; }
+    return { interest, principal, balance: Math.max(0, bal) };
+  });
+  let stock = 0, rec = 0, payable = 0, cash = equity + loan - capex, cumDep = 0, retained = 0;
+  const opening = { fixed: capex, stock: 0, rec: 0, cash: Math.max(0, cash), capital: equity, retained: 0, result: 0, loan, payable: 0, overdraft: Math.max(0, -cash) };
+  const years = YEARS.map((y, i) => {
+    const pf = Math.pow(1 + inf, i);
+    const k = factor * Math.pow(1 + g, i), units = lines.reduce((s, x) => s + x.units, 0) * k, ca = caBase * k * pf, materials = matBase * k * pf;
+    const products = lines.map(x => ({ units: x.units * k, price: x.price * pf, sales: x.units * k * x.price * pf }));
+    const newStock = materials * num(f.stockDays) / 360, purchases = materials + newStock - stock;
+    const wages = wagesY1 * pf, social = wages * 0.26, other = otherY1 * pf;
+    const va = ca - materials - other, ebe = va - wages - social;
+    const depList = assets.map(a => (a.years > 0 && y <= Math.ceil(a.years)) ? a.total / a.years * Math.min(1, a.years - i) : 0);
+    const dep = depList.reduce((s, x) => s + x, 0);
+    const op = ebe - dep, interest = debt[i].interest, pretax = op - interest;
+    const tax = (y <= num(f.exempt) || !capex && !ca) ? 0 : Math.max(10000, pretax * num(f.tax) / 100);
+    const net = pretax - tax;
+    const newRec = ca * num(f.clientDays) / 360, newPay = purchases * num(f.supplierDays) / 360;
+    cash += net + dep - (newStock - stock) - (newRec - rec) + (newPay - payable) - debt[i].principal;
+    const prevRetained = retained;
+    stock = newStock; rec = newRec; payable = newPay; cumDep += dep; retained += net;
+    const bilan = { fixed: capex - cumDep, stock, rec, cash: Math.max(0, cash), capital: equity, retained: prevRetained, result: net, loan: debt[i].balance, payable, overdraft: Math.max(0, -cash) };
+    return { y, units, ca, products, materials, purchases, other, va, wages, social, ebe, dep, depList, op, interest, pretax, tax, net, bilan };
+  });
+  /* تقدير رأس المال اللازم */
+  const reserve = (wagesY1 * 1.26 + otherY1) / 12 * num(f.reserve);
+  const firstStock = matBase * factor * num(f.stockDays) / 360;
+  const subtotal = capex + reserve + firstStock, safety = subtotal * num(f.safety) / 100;
+  const need = subtotal + safety;
+  return { capex, unitCost, assets, staff, equity, loan, debt, lines, pay, months, rate: r, wagesY1, otherY1, years, opening, need, reserve, firstStock, safety, gap: need - equity - loan, hasData: caBase > 0 };
+}
+function tables(M) {
+  const head = [tr('البيان', 'Poste', 'Item')].concat(YEARS.map(y => tr('السنة ', 'An ', 'Year ') + y));
+  const row = (label, fn, b) => ({ b, c: [label].concat(M.years.map(y => { const v = fn(y); return '<span class="' + (b && v < 0 ? 'big-num' : '') + '">' + fmt(v) + '</span>'; })) });
+  const ca = table(head, [
+    row(tr('الكمية المباعة', 'Quantités', 'Units'), y => y.units),
+    row(tr('رقم الأعمال', 'Chiffre d’affaires', 'Revenue'), y => y.ca, true),
+    row(tr('المشتريات', 'Achats', 'Purchases'), y => y.purchases),
+    row(tr('الأجور الإجمالية', 'Salaires bruts', 'Gross salaries'), y => y.wages),
+    row(tr('أعباء اجتماعية 26%', 'Charges sociales 26%', 'Social charges 26%'), y => y.social),
+    row(tr('المصاريف الأخرى', 'Autres charges', 'Other expenses'), y => y.other)]);
+  const staff = table([tr('المنصب', 'Poste', 'Role'), tr('العدد', 'Nb', 'Count'), tr('الأجر الشهري', 'Salaire', 'Salary'), tr('التكلفة السنوية', 'Coût annuel', 'Yearly cost')],
+    M.staff.map(e => [esc(e.role), e.count, fmt(e.salary), fmt(e.count * e.salary * 12 * 1.26)]));
+  const amort = table([tr('الأصل', 'Immobilisation', 'Asset'), tr('القيمة', 'Valeur', 'Value'), tr('المدة', 'Durée', 'Years')].concat(head.slice(1)),
+    M.assets.map((a, i) => [esc(a.name), fmt(a.total), a.years || '—'].concat(M.years.map(y => fmt(y.depList[i]))))
+      .concat([{ b: true, c: [tr('المجموع', 'Total', 'Total'), fmt(M.capex), ''].concat(M.years.map(y => fmt(y.dep))) }]));
+  const tcr = table(head, [
+    row(tr('رقم الأعمال', 'Chiffre d’affaires', 'Revenue'), y => y.ca),
+    row(tr('المواد المستهلكة', 'Achats consommés', 'Materials consumed'), y => -y.materials),
+    row(tr('الخدمات والمصاريف الأخرى', 'Services et autres charges', 'Services and other'), y => -y.other),
+    row(tr('القيمة المضافة', 'Valeur ajoutée', 'Value added'), y => y.va, true),
+    row(tr('أعباء المستخدمين', 'Charges de personnel', 'Personnel'), y => -(y.wages + y.social)),
+    row(tr('إجمالي فائض الاستغلال EBE', 'EBE', 'EBITDA'), y => y.ebe, true),
+    row(tr('مخصصات الاهتلاك', 'Dotations aux amortissements', 'Depreciation'), y => -y.dep),
+    row(tr('النتيجة العملياتية', 'Résultat opérationnel', 'Operating result'), y => y.op, true),
+    row(tr('الأعباء المالية (الفوائد)', 'Charges financières', 'Interest'), y => -y.interest),
+    row(tr('النتيجة قبل الضريبة', 'Résultat avant impôt', 'Pre-tax result'), y => y.pretax, true),
+    row('IBS', y => -y.tax),
+    row(tr('النتيجة الصافية', 'Résultat net', 'Net result'), y => y.net, true)]);
+  const cols = [M.opening].concat(M.years.map(y => y.bilan));
+  const bHead = [tr('البيان', 'Poste', 'Item'), tr('الافتتاحية', 'Ouverture', 'Opening')].concat(head.slice(1));
+  const br = (label, fn, b) => ({ b, c: [label].concat(cols.map(x => fmt(fn(x)))) });
+  const actif = table(bHead, [
+    br(tr('التثبيتات الصافية', 'Immobilisations nettes', 'Net fixed assets'), x => x.fixed),
+    br(tr('المخزونات', 'Stocks', 'Inventory'), x => x.stock),
+    br(tr('الزبائن', 'Clients', 'Receivables'), x => x.rec),
+    br(tr('الخزينة', 'Trésorerie', 'Cash'), x => x.cash),
+    br(tr('مجموع الأصول', 'Total actif', 'Total assets'), x => x.fixed + x.stock + x.rec + x.cash, true)]);
+  const passif = table(bHead, [
+    br(tr('رأس المال', 'Capital', 'Capital'), x => x.capital),
+    br(tr('نتائج مرحّلة', 'Report à nouveau', 'Retained earnings'), x => x.retained),
+    br(tr('نتيجة السنة', 'Résultat de l’exercice', 'Result of the year'), x => x.result),
+    br(tr('القرض المتبقي', 'Emprunts', 'Loans'), x => x.loan),
+    br(tr('الموردون', 'Fournisseurs', 'Payables'), x => x.payable),
+    br(tr('عجز الخزينة', 'Découvert', 'Overdraft'), x => x.overdraft),
+    br(tr('مجموع الخصوم', 'Total passif', 'Total liabilities'), x => x.capital + x.retained + x.result + x.loan + x.payable + x.overdraft, true)]);
+  const capital = table([tr('البند', 'Élément', 'Item'), 'دج'], [
+    [tr('الاستثمارات (CapEx)', 'Investissements', 'CapEx'), fmt(M.capex)],
+    [tr('احتياطي المصاريف التشغيلية', 'Réserve d’exploitation', 'Operating reserve'), fmt(M.reserve)],
+    [tr('المخزون الأولي', 'Stock initial', 'Initial stock'), fmt(M.firstStock)],
+    [tr('هامش الأمان', 'Marge de sécurité', 'Safety margin'), fmt(M.safety)],
+    { b: true, c: [tr('رأس المال المقدَّر', 'Capital estimé', 'Estimated capital'), fmt(M.need)] },
+    [tr('رأس مالك + القرض', 'Apport + emprunt', 'Equity + loan'), fmt(M.equity + M.loan)],
+    { b: true, c: [M.gap > 0 ? tr('العجز التمويلي', 'Besoin restant', 'Funding gap') : tr('الفائض', 'Excédent', 'Surplus'), fmt(Math.abs(M.gap))] }]);
+  return { capital, ca, staff, amort, tcr, actif, passif };
+}
+const FIN_TITLES = () => ({ capital: tr('تقدير رأس المال', 'Estimation du capital', 'Capital estimate'), ca: tr('رقم الأعمال والمشتريات والأجور والمصاريف', 'CA, achats, salaires, charges', 'Revenue, purchases, salaries, expenses'),
+  staff: tr('جدول الأجور', 'Salaires', 'Salaries'), amort: tr('جدول الاهتلاك', 'Amortissements', 'Depreciation'), tcr: 'TCR', actif: tr('الميزانية — الأصول (Bilan)', 'Bilan — Actif', 'Balance sheet — Assets'), passif: tr('الميزانية — الخصوم', 'Bilan — Passif', 'Balance sheet — Liabilities') });
+function finOutput() {
+  const M = model();
+  if (!M.hasData) return '<div class="card">⚠️ ' + tr('أدخلي مبيعات السنة الأولى وسعر البيع في «معلومات»، ثم التكاليف والرواتب.', 'Saisissez les ventes, le prix et les coûts.', 'Enter sales, price and costs first.') + '</div>';
+  const T_ = tables(M), titles = FIN_TITLES();
+  return Object.keys(titles).map(k => card(titles[k], T_[k])).join('');
+}
+function renderFin() {
+  return card('📊 ' + tr('القوائم المالية الكاملة', 'États financiers complets', 'Full financial statements'),
+    '<p style="font-size:12px;color:var(--muted)">' + tr('تشمل الضريبة والفوائد، لذلك قد تختلف عن «التحليل المالي». تقديرية، خارج الرسم TVA، وتستحق مراجعة محاسب.', 'Avec IBS et intérêts, hors TVA. Estimations à faire valider par un comptable.', 'Includes tax and interest, excluding VAT. Have an accountant check them.') + '</p>' +
+    '<div class="grid3">' +
+    field('fin.growth', tr('نمو المبيعات السنوي %', 'Croissance annuelle %', 'Yearly growth %'), 'number') +
+    field('fin.tax', 'IBS %', 'select', { options: [[19, '19% — ' + tr('إنتاج', 'Production', 'Production')], [23, '23% — ' + tr('بناء وسياحة', 'BTP, tourisme', 'Construction, tourism')], [26, '26% — ' + tr('نشاطات أخرى', 'Autres', 'Other')]] }) +
+    field('fin.exempt', tr('سنوات الإعفاء (وسم مؤسسة ناشئة: 4)', 'Années exonérées (label startup : 4)', 'Exempt years (startup label: 4)'), 'number') +
+    field('fin.clientDays', tr('أجل تحصيل الزبائن (يوم)', 'Délai clients (j)', 'Customer days'), 'number') +
+    field('fin.supplierDays', tr('أجل دفع الموردين (يوم)', 'Délai fournisseurs (j)', 'Supplier days'), 'number') +
+    field('fin.stockDays', tr('مدة المخزون (يوم)', 'Jours de stock', 'Stock days'), 'number') +
+    field('fin.reserve', tr('أشهر الاحتياطي', 'Mois de réserve', 'Reserve months'), 'number') +
+    field('fin.safety', tr('هامش الأمان %', 'Marge de sécurité %', 'Safety margin %'), 'number') +
+    field('fin.loan', tr('إدراج القرض من تبويب «القروض»؟', 'Inclure l’emprunt ?', 'Include the loan?'), 'select', { options: [['no', tr('لا', 'Non', 'No')], ['yes', tr('نعم', 'Oui', 'Yes')]] }) + '</div>') +
+    '<div id="fx-fin">' + finOutput() + '</div>';
+}
+
+/* ───────── 6) خطة الأعمال + 8) المذكرة ───────── */
+const todo = () => '<span style="color:#c53030">[' + tr('أكمل هنا', 'À compléter', 'To complete') + ']</span>';
+const txt = v => (v && String(v).trim()) ? '<p>' + nl(v) + '</p>' : '<p>' + todo() + '</p>';
+const pairs = list => list.map(x => '<h4>' + x[0] + '</h4>' + txt(x[1])).join('');
+function parts() {
+  const M = model(), T_ = tables(M), ti = FIN_TITLES(), i = F.idea, z = sizing(), fz = feasibility();
+  const m = MODELS()[i.model || suggestModel()];
+  return {
+    intro: pairs([[tr('اسم المشروع', 'Nom', 'Name'), val('projName')], [tr('الفكرة', 'Idée', 'Idea'), val('projIdea')], [tr('القطاع', 'Secteur', 'Sector'), val('projSector')], [tr('المشكلة', 'Problème', 'Problem'), i.problem], [tr('الحل', 'Solution', 'Solution'), i.solution], [tr('الفريق', 'Équipe', 'Team'), i.team]]),
+    innovation: pairs([[tr('الجانب الابتكاري', 'Innovation', 'Innovation'), i.innovation], [tr('القيمة المقترحة', 'Proposition de valeur', 'Value proposition'), val('bmc3') || F.lean.uvp]]) + (fz.answered === fz.total ? '<p>' + tr('التقييم الذاتي لقابلية الفكرة: ', 'Auto-évaluation : ', 'Self-assessment: ') + fz.score + '%</p>' : ''),
+    market: '<p>TAM: ' + fmt(z.tam) + ' | SAM: ' + fmt(z.sam) + ' | SOM: ' + fmt(z.som) + ' دج</p>' + pairs(MK().map(x => [x[1], F.market[x[0]]])) + '<h3>SWOT</h3>' + pairs(SW().map(x => [x[1], listText(x[0])])) + '<h3>PESTEL</h3>' + pairs(PESTEL().map(x => [x[1], F.pestel[x[0]]])),
+    business: '<p><b>' + m[0] + '</b>: ' + m[1] + '</p><h3>BMC</h3>' + pairs([1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [t('b' + n), val('bmc' + n)])) + '<h3>Lean Canvas</h3>' + pairs(LEAN().map(x => [x[1], F.lean[x[0]]])),
+    production: pairs([[tr('خطة الإنتاج ومراحله', 'Plan de production', 'Production plan'), F.memoir.production], [tr('التنظيم والموارد البشرية', 'Organisation', 'Organisation'), F.memoir.organisation], [tr('الموردون والشركاء', 'Fournisseurs et partenaires', 'Suppliers and partners'), val('bmc1')]]) + T_.staff,
+    finance: ['capital', 'ca', 'amort', 'tcr', 'actif', 'passif'].map(k => '<h3>' + ti[k] + '</h3>' + T_[k]).join(''),
+    prototype: txt(F.memoir.prototype)
+  };
+}
+function docSections(kind) {
+  if (kind === 'memoir') return memoirSections();
+  if (kind === 'label') return labelSections();
+  const p = parts(), name = val('projName') || 'Project';
+  return [
+    { h: '', b: '<div style="text-align:center">' + (logoBase64 ? '<img src="' + logoBase64 + '" width="120"><br>' : '') + '<h1>' + tr('خطة الأعمال', 'Business Plan', 'Business Plan') + '</h1><h2>' + esc(name) + '</h2></div>' },
+    { h: tr('1. الملخص التنفيذي', '1. Résumé exécutif', '1. Executive summary'), b: p.intro + p.innovation },
+    { h: tr('2. دراسة السوق', '2. Marché', '2. Market'), b: p.market },
+    { h: tr('3. نموذج العمل', '3. Modèle d’affaires', '3. Business model'), b: p.business },
+    { h: tr('4. التنظيم والإنتاج', '4. Production', '4. Operations'), b: p.production },
+    { h: tr('5. التوقعات المالية', '5. Prévisions financières', '5. Financial projections'), b: p.finance }];
+}
+const docCss = 'body,div.fxdoc{font-family:Arial,Tahoma,sans-serif;color:#000;line-height:1.6;font-size:13px}h1,h2,h3{color:#1e3a5f}h4{margin:10px 0 2px}table{width:100%;border-collapse:collapse;margin:8px 0;font-size:10px}td,th{border:1px solid #777;padding:4px;text-align:center}th{background:#e2e8f0}';
+const dirNow = () => (L === 'ar' ? 'rtl' : 'ltr');
+const sectionHtml = s => (s.h ? '<h2>' + s.h + '</h2>' : '') + s.b;
+const fileBase = kind => (val('projName') || 'FinStart').replace(/[^\p{L}\p{N}]+/gu, '_') + (kind === 'memoir' ? '_Memoire' : kind === 'label' ? '_Label' : '_BusinessPlan');
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function toWord(kind) {
+  const body = docSections(kind).map(sectionHtml).join('<br clear="all" style="page-break-before:always">');
+  download(new Blob(['\ufeff<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>' + docCss + '</style></head><body dir="' + dirNow() + '">' + body + '</body></html>'], { type: 'application/msword' }), fileBase(kind) + '.doc');
+}
+async function toPDF(kind) {
+  showLoading(tr('جاري إنشاء PDF...', 'Création du PDF...', 'Building PDF...'));
+  const box = document.createElement('div');
+  box.className = 'fxdoc'; box.dir = dirNow();
+  box.style.cssText = 'position:absolute;left:-10000px;top:0;width:800px;background:#fff;padding:12px';
+  document.body.appendChild(box);
+  try {
+    const pdf = new window.jspdf.jsPDF('p', 'mm', 'a4');
+    const W = 190, H = 277; let first = true;
+    for (const s of docSections(kind)) {
+      box.innerHTML = '<style>.fxdoc .big-num{color:#c53030}' + docCss.replace(/body,div\.fxdoc/g, '.fxdoc').replace(/(^|})([^{}]+){/g, (m, a, sel) => a + sel.split(',').map(x => x.includes('.fxdoc') ? x : '.fxdoc ' + x).join(',') + '{') + '.fxdoc table.data{min-width:0;background:#fff;color:#000}.fxdoc table.data th{position:static;color:#000;background:#e2e8f0}.fxdoc table.data tr{background:#fff}.fxdoc .table-responsive{overflow:visible}</style>' + sectionHtml(s);
+      const canvas = await window.html2canvas(box, { scale: 1.6, backgroundColor: '#ffffff', useCORS: true });
+      const pageH = Math.floor(canvas.width * H / W);
+      for (let y = 0; y < canvas.height; y += pageH) {
+        const h = Math.min(pageH, canvas.height - y);
+        const part = document.createElement('canvas'); part.width = canvas.width; part.height = h;
+        part.getContext('2d').drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+        if (!first) pdf.addPage(); first = false;
+        pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', 10, 10, W, h * W / canvas.width);
+      }
+    }
+    pdf.save(fileBase(kind) + '.pdf');
+  } catch (e) { console.error(e); toast('PDF: ' + e.message, 'error'); }
+  finally { box.remove(); hideLoading(); }
+}
+function loadXLSX() {
+  return window.XLSX ? Promise.resolve() : new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.onload = ok; s.onerror = () => no(new Error('network')); document.head.appendChild(s);
+  });
+}
+async function toExcel() {
+  try {
+    await loadXLSX();
+    const holder = document.createElement('div'); const M = model(), A = annexes(M), T_ = Object.assign(tables(M), { a1: A.actif, p1: A.passif, a2: A.cr, a3: A.tft, mo: monthlyTable(M) });
+    const wb = window.XLSX.utils.book_new();
+    [['Capital', 'capital'], ['CA_Achats', 'ca'], ['Salaires', 'staff'], ['Amortissements', 'amort'], ['TCR', 'tcr'], ['Bilan_Actif', 'actif'], ['Bilan_Passif', 'passif'], ['Annexe1_Actif', 'a1'], ['Annexe1_Passif', 'p1'], ['Annexe2_Resultats', 'a2'], ['Annexe3_Tresorerie', 'a3'], ['Tresorerie_mensuelle', 'mo']].forEach(([name, key]) => {
+      holder.innerHTML = T_[key];
+      /* تحويل الأرقام المنسقة إلى أرقام حقيقية قابلة للحساب */
+      const rows = Array.from(holder.querySelectorAll('tr')).map(r => Array.from(r.children).map(c => {
+        const s = c.textContent.trim(), n = s.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
+        return /^-?\d+(\.\d+)?$/.test(n) ? Number(n) : s;
+      }));
+      const ws = window.XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch: 32 }].concat(Array(8).fill({ wch: 15 }));
+      window.XLSX.utils.book_append_sheet(wb, ws, name);
+    });
+    window.XLSX.writeFile(wb, (val('projName') || 'FinStart') + '_Finance.xlsx');
+  } catch (e) { toast('Excel: ' + e.message, 'error'); }
+}
+
+/* ───────── 7) Pitch Deck من بيانات المستخدم ───────── */
+function buildDeck() {
+  const M = model(), z = sizing(), i = F.idea, y1 = M.years[0], y5 = M.years[4];
+  const m = MODELS()[i.model || suggestModel()];
+  const miss = '[' + tr('أكمل', 'À compléter', 'To complete') + ']';
+  const cut = x => (x.length > 110 ? x.slice(0, 107) + '…' : x);
+  const list = (...v) => { const a = v.filter(Boolean).join('\n').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 5).map(cut); return a.length ? a : [miss]; };
+  const ticked = l => l.filter(x => F.guide[x[0]]).map(x => x[1]).join('\n');
+  const students = [1, 2, 3].map(n => F.guide['s' + n + 'n']).filter(Boolean).join(' — ') || F.memoir.students || miss;
+  const s = (title, content) => ({ title, content });
+  return [
+    s(val('projName') || tr('مشروعي', 'Mon projet', 'My project'), [val('projSector') || miss, students, tr('المشرف: ', 'Encadrant : ', 'Supervisor: ') + (F.guide.e0n || miss)]),
+    s(tr('المشكلة', 'Problème', 'Problem'), list(i.problem)),
+    s(tr('الحل المقترح', 'Solution proposée', 'Solution'), list(i.solution || val('projIdea'))),
+    s(tr('القيم المقترحة', 'Valeurs proposées', 'Value'), list(ticked(VALUES()))),
+    s(tr('الجوانب الابتكارية', 'Aspects innovants', 'Innovation'), list(innovationType(), i.innovation, ticked(DOMAINS()))),
+    s(tr('فريق العمل', 'Équipe', 'Team'), list(i.team, F.guide.roles)),
+    s(tr('السوق', 'Marché', 'Market'), list(F.market.segment, 'TAM: ' + fmt(z.tam) + ' DZD', 'SAM: ' + fmt(z.sam) + ' DZD', 'SOM: ' + fmt(z.som) + ' DZD')),
+    s(tr('المنافسة', 'Concurrence', 'Competition'), list(comps().filter(c => c.n).map(c => c.n + (c.w ? ' — ' + c.w : '')).join('\n') || F.market.supply)),
+    s(tr('التسويق ونموذج العمل', 'Marketing et modèle', 'Marketing and model'), list(m[0] + ': ' + m[1], F.market.price, F.market.place, F.market.promo)),
+    s(tr('الإنتاج والتنظيم', 'Production', 'Production'), list(F.memoir.production)),
+    s(tr('الخطة المالية', 'Plan financier', 'Financials'), [1, 3, 5].map(n => { const y = M.years[n - 1]; return 'N+' + n + ' — CA: ' + fmt(y.ca) + ' | ' + tr('النتيجة: ', 'Résultat : ', 'Net: ') + fmt(y.net) + ' DZD'; })),
+    s(tr('التمويل المطلوب', 'Financement', 'Funding'), [tr('رأس المال المقدَّر: ', 'Capital estimé : ', 'Estimated capital: ') + fmt(M.need) + ' DZD', tr('المتوفر: ', 'Disponible : ', 'Available: ') + fmt(M.equity + M.loan) + ' DZD', tr('المطلوب: ', 'Besoin : ', 'Needed: ') + fmt(Math.max(0, M.gap)) + ' DZD']),
+    s(tr('النموذج الأولي والرزنامة', 'Prototype et calendrier', 'Prototype and schedule'), list(F.memoir.prototype, tasks().slice(0, 4).map(x => x.n + ' (M' + x.s + ')').join('\n')))
+  ];
+}
+/* العرض الافتراضي القديم كان يعرض مشروع طلبة آخرين: نستبدله ببيانات المستخدم */
+const OLD_SAMPLE = JSON.stringify(defaultPitchDeck);
+const freshDefault = () => defaultPitchDeck.splice(0, defaultPitchDeck.length, ...buildDeck());
+const _aiDeck = window.aiGeneratePitchDeck;
+window.aiGeneratePitchDeck = function (ev) { freshDefault(); return _aiDeck(ev); };
+function ensureDeck(force) {
+  if (force || !pitchDeckData || pitchDeckData === defaultPitchDeck || JSON.stringify(pitchDeckData) === OLD_SAMPLE) { freshDefault(); pitchDeckData = buildDeck(); }
+  ['btn_pptx', 'btn_canva'].forEach(id => { if ($(id)) $(id).style.display = 'inline-block'; });
+}
+
+/* ───────── تبويب الوثائق والتصدير ───────── */
+function renderDocs() {
+  const m = [['univ', tr('الجامعة', 'Université', 'University')], ['faculty', tr('الكلية', 'Faculté', 'Faculty')], ['dept', tr('القسم / التخصص', 'Département', 'Department')], ['students', tr('الطلبة', 'Étudiants', 'Students')], ['supervisor', tr('المشرف', 'Encadrant', 'Supervisor')], ['year', tr('السنة الجامعية', 'Année universitaire', 'Academic year')]];
+  const row = (label, kind) => '<h3>' + label + '</h3><div class="toolbar">' + btn('view:' + kind, '👁 ' + tr('معاينة', 'Aperçu', 'Preview'), 'btn-ai') + btn('pdf:' + kind, '📄 PDF') + btn('word:' + kind, '📝 Word') + '</div>';
+  return card('🎓 ' + tr('خطة الأعمال ومذكرة التخرج', 'Business plan et mémoire', 'Business plan and thesis'),
+    '<div class="grid">' + m.map(x => field('memoir.' + x[0], x[1])).join('') + '</div>' +
+    field('memoir.production', tr('خطة الإنتاج ومراحله', 'Plan de production', 'Production plan'), 'area') +
+    field('memoir.organisation', tr('التنظيم والموارد البشرية', 'Organisation', 'Organisation'), 'area') +
+    field('memoir.prototype', tr('وصف النموذج الأولي', 'Prototype', 'Prototype'), 'area') +
+    '<p style="font-size:12px;color:var(--muted)">' + tr('المذكرة مسودة مبنية على بياناتك: راجعيها مع المشرف وطابقيها مع دليل جامعتك.', 'Brouillon à valider avec votre encadrant et le guide de votre université.', 'A draft: check it with your supervisor and your university guide.') + '</p>') +
+  card('🔟 ' + tr('تصدير النتائج', 'Exporter', 'Export'),
+    row('6️⃣ ' + tr('خطة الأعمال', 'Business plan', 'Business plan'), 'plan') +
+    row('8️⃣ ' + tr('مذكرة التخرج', 'Mémoire', 'Thesis'), 'memoir') +
+    '<h3>7️⃣ Pitch Deck & Excel</h3><div class="toolbar">' + btn('deck', '🎤 ' + tr('توليد العرض من بياناتي', 'Générer le deck', 'Build deck'), 'btn-ai') + btn('ppt', '📥 PowerPoint', 'btn-success') + btn('xlsx', '📊 Excel', 'btn-success') + '</div>') +
+  '<div class="card" id="fx-preview" style="display:none;overflow-x:auto"></div>';
+}
+
+/* ───────── 9) استشارة الخبير ───────── */
+function diagnose() {
+  const M = model(), out = [];
+  if (!M.hasData) return [tr('أكملي المبيعات والسعر والتكاليف أولاً.', 'Complétez ventes, prix et coûts.', 'Enter sales, price and costs first.')];
+  if (num(val('projPrice')) <= M.unitCost) out.push(tr('سعر البيع لا يغطي تكلفة الوحدة.', 'Le prix ne couvre pas le coût unitaire.', 'Price does not cover unit cost.'));
+  const loss = M.years.filter(y => y.net < 0).map(y => y.y);
+  if (loss.length) out.push(tr('خسارة في السنوات: ', 'Pertes aux années : ', 'Losses in years: ') + loss.join(', '));
+  const short = M.years.filter(y => y.bilan.overdraft > 0).map(y => y.y);
+  if (short.length) out.push(tr('الخزينة سالبة في السنوات: ', 'Trésorerie négative : ', 'Negative cash in years: ') + short.join(', '));
+  if (M.gap > 0) out.push(tr('ينقصك تمويل بقيمة ', 'Financement manquant : ', 'Funding gap: ') + fmt(M.gap) + ' DA');
+  if (!emps.length) out.push(tr('لم تُدخلي أي أجور (ولا أجرك أنت).', 'Aucun salaire saisi.', 'No salaries entered.'));
+  const z = sizing();
+  if (!z.som) out.push(tr('حجم السوق غير محسوب.', 'Marché non estimé.', 'Market not sized.'));
+  else if (z.units && num(val('projUnits')) > z.units) out.push(tr('المبيعات المتوقعة أكبر من SOM.', 'Ventes supérieures au SOM.', 'Sales exceed SOM.'));
+  if (F.guide.aiDraft) out.push(tr('بعض النصوص والأرقام اقترحها الذكاء الاصطناعي: تحقق منها ميدانياً.', 'Des textes et chiffres proposés par l’IA restent à vérifier.', 'AI-suggested text and figures still need checking.'));
+  return out.length ? out : [tr('لم تظهر مشاكل واضحة في هذه الفحوصات الأساسية.', 'Aucune alerte de base.', 'No basic warnings.')];
+}
+const summary = () => [val('projName'), val('projIdea'), tr('القطاع: ', 'Secteur : ', 'Sector: ') + val('projSector')]
+  .concat(model().years.map(y => tr('السنة ', 'An ', 'Year ') + y.y + ': CA ' + fmt(y.ca) + ' | Net ' + fmt(y.net))).join('\n');
+function renderExpert() {
+  const roles = [['finance', tr('خبير مالي ومحاسبي', 'Expert financier', 'Finance')], ['marketing', tr('خبير تسويق', 'Expert marketing', 'Marketing')], ['legal', tr('مستشار قانوني', 'Juriste', 'Legal')], ['startup', tr('مرافق مؤسسات ناشئة', 'Accompagnateur startup', 'Startup mentor')]];
+  return card('9️⃣ ' + tr('استشارة الخبير', 'Consultation', 'Expert advice'),
+    '<h3>' + tr('فحص تلقائي لمشروعك', 'Diagnostic', 'Automatic check') + '</h3><ul>' + diagnose().map(x => '<li>' + x + '</li>').join('') + '</ul>' +
+    field('expert.role', tr('التخصص', 'Spécialité', 'Specialty'), 'select', { options: roles }) +
+    field('expert.q', tr('سؤالك', 'Votre question', 'Your question'), 'area') +
+    '<div class="toolbar">' + btn('ask', '🤖 ' + tr('اسأل الخبير الذكي', 'Demander à l’IA', 'Ask the AI expert'), 'btn-ai') + btn('copy', '📋 ' + tr('نسخ ملخص لإرساله إلى مستشار حقيقي', 'Copier le résumé pour un conseiller', 'Copy summary for a human advisor')) + '</div>' +
+    '<div class="result" id="fx-ai-expert" style="display:none;white-space:pre-wrap"></div>');
+}
+async function ask(prompt, outId, button) {
+  const restore = setButtonLoading(button, '⏳'), res = await callAI(prompt), el = $(outId);
+  restore();
+  if (el) { el.style.display = 'block'; el.textContent = res; }
+  return res;
+}
+
+/* ═════════════ دليل المشروع — القرار 1275 (ديسمبر 2022) ═════════════ */
+const G = k => (F.guide[k] == null ? '' : F.guide[k]);
+const gf = (k, label, type, extra) => field('guide.' + k, label, type || 'area', extra);
+const h3 = x => '<h3 style="margin:14px 0 8px">' + x + '</h3>';
+const note = x => '<p style="font-size:12px;color:var(--muted)">' + x + '</p>';
+const check = (k, label) => '<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" style="width:auto" data-gcheck="' + k + '"' + (G(k) ? ' checked' : '') + '> ' + label + '</label>' +
+  (G(k) ? gf(k + '_t', tr('اشرحي كيف', 'Expliquez comment', 'Explain how')) : '');
+
+const VALUES = () => [
+  ['v_new', tr('الحداثة: حاجة جديدة لم يوجد لها عرض', 'La modernité', 'Newness')], ['v_perf', tr('الأداء: يساوي أو يفوق توقعات الزبون', 'La performance', 'Performance')],
+  ['v_flex', tr('المرونة: التكييف حسب الزبون', 'La flexibilité', 'Customisation')], ['v_task', tr('إنجاز المهام', 'Accomplissement de tâches', 'Getting the job done')],
+  ['v_design', tr('التصميم', 'La conception', 'Design')], ['v_cost', tr('تخفيض التكاليف', 'Réduire les coûts', 'Cost reduction')],
+  ['v_risk', tr('تقليل المخاطر', 'Réduction des risques', 'Risk reduction')], ['v_access', tr('سهولة الوصول', 'Accessibilité', 'Accessibility')],
+  ['v_easy', tr('سهولة الاستعمال', 'Facilité d’utilisation', 'Ease of use')]];
+const DOMAINS = () => [
+  ['d_proc', tr('عمليات جديدة (رفع الكفاءة والمردودية)', 'Nouveaux processus', 'New processes')], ['d_func', tr('وظائف جديدة (منتج أو خدمة محسّنة)', 'Nouvelles fonctionnalités', 'New features')],
+  ['d_cust', tr('زبائن جدد', 'Nouveaux clients', 'New customers')], ['d_offer', tr('عروض جديدة (منتجات مبتكرة)', 'Nouvelles offres', 'New offers')],
+  ['d_model', tr('نماذج جديدة (نموذج الأعمال)', 'Nouveaux modèles', 'New business models')]];
+function innovationType() {
+  const m = G('unc_market'), t_ = G('unc_tech');
+  if (!m || !t_) return '';
+  if (m === 'high' && t_ === 'high') return tr('ابتكار جذري', 'Innovation radicale', 'Radical innovation');
+  if (m === 'high') return tr('ابتكار السوق', 'Innovation du marché', 'Market innovation');
+  if (t_ === 'high') return tr('ابتكار تكنولوجي', 'Innovation technologique', 'Technological innovation');
+  return tr('ابتكار تزايدي (تحسيني)', 'Innovation croissante (incrémentale)', 'Incremental innovation');
+}
+
+/* ── الرزنامة ── */
+function tasks() {
+  if (Array.isArray(F.guide.tasks)) return F.guide.tasks;
+  return [
+    [tr('الدراسات الأولية وتحضير الوثائق', 'Études préalables', 'Preliminary studies'), 1, 2], [tr('طلب التجهيزات', 'Commande des équipements', 'Equipment orders'), 2, 2],
+    [tr('تهيئة مقر العمل', 'Aménagement du local', 'Premises'), 2, 3], [tr('تركيب التجهيزات', 'Installation des équipements', 'Installation'), 3, 3],
+    [tr('شراء المواد الأولية', 'Achat des matières premières', 'Raw materials'), 6, 1], [tr('إنجاز النموذج الأولي', 'Réalisation du prototype', 'Prototype'), 7, 1]
+  ].map(x => ({ n: x[0], s: x[1], d: x[2], r: '' }));
+}
+function ganttTable() {
+  const list = tasks(), max = Math.min(36, Math.max(7, ...list.map(x => num(x.s) + num(x.d) - 1)));
+  const months = Array.from({ length: max }, (_, i) => i + 1);
+  return table([tr('المهمة', 'Travaux', 'Task')].concat(months, [tr('النتيجة المنتظرة', 'Résultat clé', 'Key result')]),
+    list.map(x => [esc(x.n)].concat(months.map(m => (m >= num(x.s) && m < num(x.s) + num(x.d)) ? '✔' : ''), [esc(x.r)])));
+}
+function ganttEditor() {
+  return tasks().map((x, i) => '<div class="grid3" style="border-bottom:1px solid var(--b);margin-bottom:8px">' +
+    [['n', tr('المهمة', 'Tâche', 'Task'), 'text'], ['s', tr('شهر البداية', 'Mois de début', 'Start month'), 'number'], ['d', tr('المدة (أشهر)', 'Durée (mois)', 'Months'), 'number'], ['r', tr('النتيجة المنتظرة', 'Résultat clé', 'Key result'), 'text']]
+      .map(c => '<div><label>' + c[1] + '</label><input type="' + c[2] + '" data-task="' + i + ':' + c[0] + '" value="' + esc(x[c[0]]) + '"></div>').join('') +
+    '<div style="align-self:end">' + btn('taskdel:' + i, '🗑') + '</div></div>').join('') + '<div class="toolbar">' + btn('taskadd', '➕ ' + tr('مهمة', 'Tâche', 'Task'), 'btn-success') + '</div>';
+}
+
+/* ── المنافسون ── */
+function comps() { if (!Array.isArray(F.guide.comps)) F.guide.comps = [{}, {}, {}]; return F.guide.comps; }
+const compHead = () => [tr('المنافس', 'Concurrent', 'Competitor'), tr('مباشر / غير مباشر', 'Direct / indirect', 'Direct / indirect'), tr('حصته %', 'Part de marché %', 'Share %'), tr('نقاط قوته', 'Forces', 'Strengths'), tr('نقاط ضعفه', 'Faiblesses', 'Weaknesses')];
+const compTable = () => table(compHead(), comps().filter(c => c.n).map(c => [c.n, c.t, c.p, c.f, c.w].map(v => esc(v || '—'))));
+function compEditor() {
+  return comps().map((c, i) => '<div class="grid3" style="border-bottom:1px solid var(--b);margin-bottom:8px">' +
+    ['n', 't', 'p', 'f', 'w'].map((k, j) => '<div><label>' + compHead()[j] + '</label><input data-comp="' + i + ':' + k + '" value="' + esc(c[k] || '') + '"></div>').join('') + '</div>').join('') +
+    '<div class="toolbar">' + btn('compadd', '➕ ' + tr('منافس', 'Concurrent', 'Competitor'), 'btn-success') + '</div>';
+}
+
+/* ── الملاحق المالية (بآلاف الدينار، بنفس أسطر الدليل) ── */
+const kd = v => (Math.abs(v) < 0.5 ? '-' : (Math.round(v / 100) / 10).toLocaleString('fr-FR'));
+const COLS = () => ['N-2', 'N-1', 'N', 'N+1', 'N+2', 'N+3', 'N+4', 'N+5'];
+/* rows: [التسمية، دالة(العمود i: 0=N .. 5=N+5) أو null، غامق] */
+function annexTable(title, rows) {
+  return table([title].concat(COLS()), rows.map(r => ({ b: r[2], c: [r[0], '-', '-'].concat([0, 1, 2, 3, 4, 5].map(i => r[1] ? kd(r[1](i)) : '-')) })));
+}
+function annexData(M) {
+  const B = i => (i ? M.years[i - 1].bilan : M.opening);
+  const dep = (i, cat) => M.assets.reduce((s, a, n) => s + (a.cat === cat ? a.total - M.years.slice(0, i).reduce((t_, y) => t_ + y.depList[n], 0) : 0), 0);
+  const incorp = i => dep(i, 'intang'), land = i => dep(i, 'land'), build = i => dep(i, 'build'), other = i => dep(i, 'other');
+  const equityTot = i => B(i).capital + B(i).retained + B(i).result;
+  const assets = i => B(i).fixed + B(i).stock + B(i).rec + B(i).cash;
+  const liab = i => equityTot(i) + B(i).loan + B(i).payable + B(i).overdraft;
+  const Y = i => (i ? M.years[i - 1] : { ca: 0, materials: 0, other: 0, va: 0, wages: 0, social: 0, ebe: 0, dep: 0, op: 0, interest: 0, pretax: 0, tax: 0, net: 0 });
+  const prev = (i, k) => (i > 1 ? B(i - 1)[k] : 0);
+  const flowA = i => (i ? Y(i).net + Y(i).dep - (B(i).stock - prev(i, 'stock')) - (B(i).rec - prev(i, 'rec')) + (B(i).payable - prev(i, 'payable')) : 0);
+  const flowB = i => (i ? 0 : -M.capex);
+  const flowC = i => (i ? -M.debt[i - 1].principal : M.equity + M.loan);
+  const close = i => [0, 1, 2, 3, 4, 5].slice(0, i + 1).reduce((s, j) => s + flowA(j) + flowB(j) + flowC(j), 0);
+  return { B, Y, incorp, land, build, other, equityTot, assets, liab, prev, flowA, flowB, flowC, close };
+}
+function annexes(M) {
+  M = M || model();
+  const d = annexData(M), B = d.B, Y = d.Y, z = null;
+  const actif = annexTable(tr('الأصول (ألف دج)', 'ACTIF — milliers DZD', 'ASSETS — KDZD'), [
+    [tr('التثبيتات المعنوية', 'Immobilisations incorporelles', 'Intangible assets'), d.incorp],
+    [tr('التثبيتات العينية', 'Immobilisations corporelles', 'Tangible assets'), i => d.land(i) + d.build(i) + d.other(i)],
+    [tr('— الأراضي', '— Terrain', '— Land'), d.land], [tr('— المباني', '— Bâtiment', '— Buildings'), d.build], [tr('— تثبيتات عينية أخرى', '— Autres immobilisations corporelles', '— Other'), d.other],
+    [tr('تثبيتات ممنوح امتيازها', 'Immobilisations en concession', 'Concession assets'), z], [tr('تثبيتات قيد الإنجاز', 'Immobilisations en cours', 'Assets in progress'), z],
+    [tr('التثبيتات المالية', 'Immobilisations financières', 'Financial assets'), z], [tr('ضرائب مؤجلة أصول', 'Impôts différés actif', 'Deferred tax assets'), z],
+    [tr('الأصول غير الجارية', 'ACTIF NON COURANT', 'NON-CURRENT ASSETS'), i => B(i).fixed, true],
+    [tr('المخزونات', 'Stocks et encours', 'Inventory'), i => B(i).stock], [tr('الزبائن', 'Clients', 'Customers'), i => B(i).rec],
+    [tr('مدينون آخرون', 'Autres débiteurs', 'Other debtors'), z], [tr('الضرائب وما شابهها', 'Impôts et assimilés', 'Tax receivables'), z],
+    [tr('توظيفات مالية', 'Placements', 'Investments'), z], [tr('الخزينة', 'Trésorerie', 'Cash'), i => B(i).cash],
+    [tr('الأصول الجارية', 'ACTIF COURANT', 'CURRENT ASSETS'), i => B(i).stock + B(i).rec + B(i).cash, true],
+    [tr('مجموع الأصول', 'TOTAL ACTIF', 'TOTAL ASSETS'), d.assets, true]]);
+  const passif = annexTable(tr('الخصوم (ألف دج)', 'PASSIF — milliers DZD', 'LIABILITIES — KDZD'), [
+    [tr('رأس المال الصادر', 'Capital émis', 'Issued capital'), i => B(i).capital], [tr('رأس المال غير المطلوب', 'Capital non appelé', 'Uncalled capital'), z],
+    [tr('فارق إعادة التقييم', 'Écart de réévaluation', 'Revaluation'), z], [tr('العلاوات والاحتياطات', 'Primes et réserves', 'Reserves'), z],
+    [tr('النتيجة الصافية', 'Résultat net', 'Net result'), i => B(i).result], [tr('ترحيل من جديد', 'Report à nouveau', 'Retained earnings'), i => B(i).retained],
+    [tr('رؤوس الأموال الخاصة', 'CAPITAUX PROPRES', 'EQUITY'), d.equityTot, true],
+    [tr('القروض والديون المالية', 'Emprunts et dettes financières', 'Loans'), i => B(i).loan], [tr('ضرائب مؤجلة خصوم', 'Impôt différé passif', 'Deferred tax'), z],
+    [tr('مؤونات', 'Provisions', 'Provisions'), z], [tr('الخصوم غير الجارية', 'PASSIFS NON COURANTS', 'NON-CURRENT LIABILITIES'), i => B(i).loan, true],
+    [tr('الموردون', 'Fournisseurs et comptes rattachés', 'Suppliers'), i => B(i).payable], [tr('الضرائب', 'Impôts', 'Taxes'), z],
+    [tr('ديون أخرى', 'Autres dettes', 'Other debts'), z], [tr('خزينة الخصوم', 'Trésorerie passif', 'Overdraft'), i => B(i).overdraft],
+    [tr('الخصوم الجارية', 'PASSIFS COURANTS', 'CURRENT LIABILITIES'), i => B(i).payable + B(i).overdraft, true],
+    [tr('مجموع الخصوم', 'TOTAL PASSIF', 'TOTAL LIABILITIES'), d.liab, true],
+    [tr('التحقق: الأصول − الخصوم', 'Vérification de l’équilibre Actif/Passif', 'Balance check'), i => d.assets(i) - d.liab(i)]]);
+  /* حساب النتائج: العمود N بدون نشاط */
+  const cr = annexTable(tr('حساب النتائج (ألف دج)', 'COMPTE DE RÉSULTAT — milliers DZD', 'INCOME STATEMENT — KDZD'), [
+    [tr('المبيعات والمنتوجات الملحقة', 'Ventes et produits annexes', 'Sales'), i => Y(i).ca], [tr('تغير مخزون المنتجات', 'Variation des stocks produits finis', 'Change in finished goods'), z],
+    [tr('الإنتاج المثبت', 'Production immobilisée', 'Capitalised production'), z], [tr('إعانات الاستغلال', 'Subvention d’exploitation', 'Operating subsidies'), z],
+    [tr('إنتاج السنة المالية', 'Production de l’exercice', 'Production'), i => Y(i).ca, true],
+    [tr('المشتريات المستهلكة', 'Achats consommés', 'Purchases consumed'), i => Y(i).materials], [tr('الخدمات الخارجية واستهلاكات أخرى', 'Services extérieurs et autres consommations', 'External services'), i => Y(i).other],
+    [tr('استهلاك السنة المالية', 'Consommation de l’exercice', 'Consumption'), i => Y(i).materials + Y(i).other, true],
+    [tr('القيمة المضافة للاستغلال', 'Valeur ajoutée d’exploitation', 'Value added'), i => Y(i).va, true],
+    [tr('أعباء المستخدمين', 'Charges de personnel', 'Personnel'), i => Y(i).wages + Y(i).social], [tr('الضرائب والرسوم', 'Impôts, taxes et versements assimilés', 'Taxes and duties'), z],
+    [tr('إجمالي فائض الاستغلال', 'Excédent brut d’exploitation', 'EBITDA'), i => Y(i).ebe, true],
+    [tr('مخصصات الاهتلاك', 'Dotations aux amortissements, provisions', 'Depreciation'), i => Y(i).dep],
+    [tr('النتيجة العملياتية', 'Résultat opérationnel', 'Operating result'), i => Y(i).op, true],
+    [tr('المنتوجات المالية', 'Produits financiers', 'Financial income'), z], [tr('الأعباء المالية', 'Charges financières', 'Financial charges'), i => Y(i).interest],
+    [tr('النتيجة المالية', 'Résultat financier', 'Financial result'), i => -Y(i).interest],
+    [tr('النتيجة العادية قبل الضرائب', 'Résultat ordinaire avant impôt', 'Pre-tax result'), i => Y(i).pretax, true],
+    [tr('الضرائب الواجبة', 'Impôt exigible sur résultat ordinaire', 'Current tax'), i => Y(i).tax],
+    [tr('مجموع منتوجات الأنشطة العادية', 'Total des produits des activités ordinaires', 'Total income'), i => Y(i).ca],
+    [tr('مجموع أعباء الأنشطة العادية', 'Total des charges des activités ordinaires', 'Total expenses'), i => Y(i).ca - Y(i).net],
+    [tr('النتيجة الصافية للسنة المالية', 'RÉSULTAT NET DE L’EXERCICE', 'NET RESULT'), i => Y(i).net, true]]);
+  const tft = annexTable(tr('تدفقات الخزينة (ألف دج)', 'FLUX DE TRÉSORERIE — milliers DZD', 'CASH FLOW — KDZD'), [
+    [tr('النتيجة الصافية', 'Résultat net de l’exercice', 'Net result'), i => Y(i).net], [tr('الاهتلاكات والمؤونات', 'Amortissements et provisions', 'Depreciation'), i => Y(i).dep],
+    [tr('تغير المخزونات', 'Variation des stocks', 'Inventory change'), i => (i ? d.prev(i, 'stock') - B(i).stock : 0)],
+    [tr('تغير الزبائن', 'Variation des clients et autres créances', 'Receivables change'), i => (i ? d.prev(i, 'rec') - B(i).rec : 0)],
+    [tr('تغير الموردين', 'Variation des fournisseurs et autres dettes', 'Payables change'), i => (i ? B(i).payable - d.prev(i, 'payable') : 0)],
+    [tr('تدفقات النشاط (أ)', 'Flux générés par l’activité (A)', 'Operating flow (A)'), d.flowA, true],
+    [tr('اقتناء التثبيتات', 'Décaissements sur acquisition d’immobilisations', 'Asset purchases'), d.flowB],
+    [tr('تدفقات الاستثمار (ب)', 'Flux d’investissement (B)', 'Investing flow (B)'), d.flowB, true],
+    [tr('رأس المال المقدم من المؤسسين', 'Augmentation de capital / Part startupeur', 'Founder capital'), i => (i ? 0 : M.equity)],
+    [tr('قروض محصلة', 'Emprunts encaissés', 'Loans received'), i => (i ? 0 : M.loan)],
+    [tr('تسديد القروض', 'Remboursements d’emprunts', 'Loan repayments'), i => (i ? -M.debt[i - 1].principal : 0)],
+    [tr('تدفقات التمويل (ج)', 'Flux de financement (C)', 'Financing flow (C)'), d.flowC, true],
+    [tr('تغير الخزينة (أ+ب+ج)', 'Variation de trésorerie (A+B+C)', 'Cash change'), i => d.flowA(i) + d.flowB(i) + d.flowC(i), true],
+    [tr('خزينة الافتتاح', 'Trésorerie d’ouverture', 'Opening cash'), i => (i ? d.close(i - 1) : 0)],
+    [tr('خزينة الإقفال', 'Trésorerie de clôture', 'Closing cash'), d.close, true]]);
+  return { actif, passif, cr, tft };
+}
+
+/* ── خطة الخزينة الشهرية للسنة الأولى ── */
+function monthly(M) {
+  M = M || model();
+  const y = M.years[0], b = y.bilan, f = F.fin, sales = y.ca / 12, cons = y.materials / 12;
+  let cash = 0, rec = 0, stock = 0, payable = 0, bal = M.loan;
+  return Array.from({ length: 12 }, (_, n) => {
+    const m = n + 1, full = m === 12;
+    const newRec = full ? b.rec : Math.min(b.rec, sales * m), newStock = full ? b.stock : Math.min(b.stock, cons * m), newPay = full ? b.payable : Math.min(b.payable, y.purchases / 12 * m);
+    const fund = m === 1 ? M.equity + M.loan : 0, fromSales = sales - (newRec - rec);
+    const invest = m === 1 ? M.capex : 0, suppliers = cons + (newStock - stock) - (newPay - payable);
+    let loanPay = 0;
+    if (M.loan && m <= M.months && bal > 0) { const it = bal * M.rate, pr = Math.min(bal, M.pay - it); loanPay = it + pr; bal -= pr; }
+    const out = invest + suppliers + (y.wages + y.social) / 12 + y.other / 12 + loanPay + (full ? y.tax : 0);
+    const open = cash; cash = open + fund + fromSales - out; rec = newRec; stock = newStock; payable = newPay;
+    return { m, open, fund, fromSales, invest, suppliers, staff: (y.wages + y.social) / 12, other: y.other / 12, loanPay, tax: full ? y.tax : 0, close: cash };
+  });
+}
+function monthlyTable(M) {
+  const R = monthly(M);
+  const row = (label, k, b) => ({ b, c: [label].concat(R.map(x => kd(x[k]))) });
+  return table([tr('ألف دج / الشهر', 'Milliers DZD / mois', 'KDZD / month')].concat(R.map(x => x.m)), [
+    row(tr('رصيد أول الشهر', 'Solde initial', 'Opening'), 'open'), row(tr('رأس المال والقرض', 'Apport et emprunt', 'Capital and loan'), 'fund'),
+    row(tr('تحصيل المبيعات', 'Encaissements clients', 'Collections'), 'fromSales'), row(tr('الاستثمارات', 'Investissements', 'Investments'), 'invest'),
+    row(tr('الموردون', 'Fournisseurs', 'Suppliers'), 'suppliers'), row(tr('الأجور وأعباؤها', 'Salaires et charges', 'Payroll'), 'staff'),
+    row(tr('مصاريف أخرى', 'Autres charges', 'Other'), 'other'), row(tr('أقساط القرض', 'Remboursement emprunt', 'Loan'), 'loanPay'),
+    row('IBS', 'tax'), row(tr('رصيد آخر الشهر', 'Solde final', 'Closing'), 'close', true)]);
+}
+
+/* ── أقسام المحور المالي ── */
+function financeBlocks() {
+  const M = model();
+  if (!M.hasData) return [[tr('البيانات المالية', 'Données financières', 'Financial data'), '<p>' + todo() + '</p>']];
+  const T_ = tables(M), A = annexes(M), low = model(1 - num(G('pess') || 30) / 100), high = model(1 + num(G('opt') || 20) / 100);
+  const yh = [tr('السيناريو', 'Scénario', 'Scenario')].concat(YEARS.map(y => 'N+' + y));
+  const scen = what => table(yh, [[tr('متشائم', 'Pessimiste', 'Pessimistic'), low], [tr('المتوقع', 'Réaliste', 'Base'), M], [tr('متفائل', 'Optimiste', 'Optimistic'), high]]
+    .map(x => [x[0]].concat(x[1].years.map(y => kd(what(y))))));
+  const sales = table([tr('رقم الأعمال (ألف دج)', 'Détail CA (milliers DZD)', 'Sales detail (KDZD)')].concat(COLS()),
+    M.lines.map((l, j) => [['' + tr('الكمية — ', 'Quantité — ', 'Quantity — ') + esc(l.name), p => p.units, v => fmt(v)], [tr('سعر الوحدة خارج الرسم (دج) — ', 'Prix HT (DZD) — ', 'Unit price (DZD) — ') + esc(l.name), p => p.price, v => fmt(v)], [tr('المبيعات — ', 'Ventes — ', 'Sales — ') + esc(l.name), p => p.sales, kd]]
+      .map(r => [r[0], '-', '-', '-'].concat(M.years.map(y => r[2](r[1](y.products[j])))))).flat()
+      .concat([{ b: true, c: [tr('رقم الأعمال الإجمالي', 'CHIFFRE D’AFFAIRES GLOBAL', 'TOTAL SALES'), '-', '-', '-'].concat(M.years.map(y => kd(y.ca))) }]));
+  const bfr = table([tr('ألف دج', 'Milliers DZD', 'KDZD')].concat(YEARS.map(y => 'N+' + y)), [
+    [tr('المخزونات', 'Stocks', 'Inventory')].concat(M.years.map(y => kd(y.bilan.stock))), [tr('+ الزبائن', '+ Clients', '+ Receivables')].concat(M.years.map(y => kd(y.bilan.rec))),
+    [tr('− الموردون', '− Fournisseurs', '− Payables')].concat(M.years.map(y => kd(y.bilan.payable))),
+    { b: true, c: [tr('احتياج رأس المال العامل BFR', 'BFR', 'Working capital need')].concat(M.years.map(y => kd(y.bilan.stock + y.bilan.rec - y.bilan.payable))) }]);
+  const repay = M.loan ? table([tr('ألف دج', 'Milliers DZD', 'KDZD')].concat(YEARS.map(y => 'N+' + y)), [
+    [tr('أصل الدين المسدد', 'Principal', 'Principal')].concat(M.debt.map(x => kd(x.principal))), [tr('الفوائد', 'Intérêts', 'Interest')].concat(M.debt.map(x => kd(x.interest))),
+    [tr('الباقي', 'Capital restant dû', 'Balance')].concat(M.debt.map(x => kd(x.balance)))]) : '<p>' + tr('لا يوجد قرض في الخطة.', 'Aucun emprunt prévu.', 'No loan planned.') + '</p>';
+  return [
+    [tr('1. التكاليف والأعباء والاستثمارات', '1. Coûts et charges', '1. Costs and investments'), T_.capital + T_.staff + T_.amort],
+    [tr('طرق ومصادر التمويل وجدول التسديد', 'Sources de financement et tableau des remboursements', 'Funding and repayment'), txt(G('funding')) + repay],
+    [tr('2. رقم الأعمال', '2. Chiffre d’affaires', '2. Sales'), sales],
+    [tr('السيناريوهان المتفائل والمتشائم — رقم الأعمال (ألف دج)', 'Scénarios optimiste et pessimiste — CA', 'Scenarios — sales'), scen(y => y.ca) + h3(tr('النتيجة الصافية', 'Résultat net', 'Net result')) + scen(y => y.net) + h3(tr('الخزينة', 'Trésorerie', 'Cash')) + scen(y => y.bilan.cash - y.bilan.overdraft)],
+    [tr('3. حساب النتائج التقديري (الملحق 2)', '3. Comptes de résultats escomptés (Annexe 2)', '3. Income statement (Annex 2)'), A.cr],
+    [tr('احتياج رأس المال العامل BFR', 'Besoin en fonds de roulement', 'Working capital'), bfr],
+    [tr('4. خطة الخزينة الشهرية (السنة الأولى)', '4. Plan de trésorerie mensuel (année 1)', '4. Monthly cash plan'), monthlyTable(M)],
+    [tr('الميزانية (الملحق 1)', 'Annexe 1 : Bilan', 'Annex 1: Balance sheet'), A.actif + A.passif],
+    [tr('جدول تدفقات الخزينة (الملحق 3)', 'Annexe 3 : Flux de trésorerie', 'Annex 3: Cash flow'), A.tft]];
+}
+const sub = list => list.map(x => '<h3>' + x[0] + '</h3>' + x[1]).join('');
+
+/* ── الملحق 4: نموذج العمل ── */
+function bmcGrid() {
+  const c = n => '<b>' + t('b' + n) + '</b><br>' + (val('bmc' + n) ? nl(val('bmc' + n)) : todo());
+  const td = (n, a) => '<td ' + (a || '') + ' style="vertical-align:top;text-align:start">' + c(n) + '</td>';
+  return '<table><tr>' + td(1, 'rowspan="2"') + td(2) + td(3, 'rowspan="2" colspan="2"') + td(6) + td(4, 'rowspan="2"') + '</tr><tr>' + td(7) + td(5) + '</tr><tr>' + td(9, 'colspan="3"') + td(8, 'colspan="3"') + '</tr></table>';
+}
+
+/* ── المذكرة حسب ترتيب الدليل ── */
+const picked = (list) => { const a = list.filter(x => G(x[0])); return a.length ? '<ul>' + a.map(x => '<li><b>' + x[1] + '</b>' + (G(x[0] + '_t') ? ': ' + nl(G(x[0] + '_t')) : '') + '</li>').join('') + '</ul>' : '<p>' + todo() + '</p>'; };
+function cardTables() {
+  const sup = [[tr('المشرف الرئيسي', 'Encadrant principal', 'Main supervisor'), 'e0'], [tr('المشرف المساعد 01', 'Co-encadrant 01', 'Co-supervisor 1'), 'e1'], [tr('المشرف المساعد 02', 'Co-encadrant 02', 'Co-supervisor 2'), 'e2']];
+  return h3(tr('1. فريق الإشراف', '1. Équipe d’encadrement', '1. Supervisors')) + table([tr('الصفة', 'Rôle', 'Role'), tr('الاسم', 'Nom', 'Name'), tr('التخصص', 'Spécialité', 'Speciality')], sup.map(x => [x[0], esc(G(x[1] + 'n') || '……'), esc(G(x[1] + 's') || '……')])) +
+    h3(tr('2. فريق المشروع', '2. Équipe de projet', '2. Project team')) + table([tr('الطالب', 'Étudiant', 'Student'), tr('الكلية', 'Faculté', 'Faculty'), tr('التخصص', 'Spécialité', 'Speciality')], [1, 2, 3].map(i => [esc(G('s' + i + 'n') || '……'), esc(G('s' + i + 'f') || '……'), esc(G('s' + i + 's') || '……')]));
+}
+function processHtml() {
+  const a = String(F.memoir.production || '').split('\n').map(x => x.trim()).filter(Boolean);
+  return a.length ? table([tr('المرحلة', 'Étape', 'Step'), tr('النشاط', 'Activité', 'Activity')], a.map((x, i) => [i + 1, esc(x)])) + '<p><b>' + a.map(esc).join(dirNow() === 'rtl' ? ' ← ' : ' → ') + '</b></p>' : '<p>' + todo() + '</p>';
+}
+const photosHtml = () => (F.guide.photos || []).map(p => '<img src="' + p + '" width="260" style="margin:4px">').join('');
+function memoirSections() {
+  const c = F.memoir, v = x => (x ? nl(x) : todo()), name = val('projName') || 'Project', z = sizing(), headcount = emps.reduce((s, e) => s + num(e.count), 0);
+  return [
+    { h: '', b: '<div style="text-align:center"><p>' + tr('الجمهورية الجزائرية الديمقراطية الشعبية<br>وزارة التعليم العالي والبحث العلمي', 'République Algérienne Démocratique et Populaire<br>Ministère de l’Enseignement Supérieur et de la Recherche Scientifique', 'People’s Democratic Republic of Algeria<br>Ministry of Higher Education and Scientific Research') + '</p><p>' + v(c.univ) + '<br>' + v(c.faculty) + '<br>' + v(c.dept) + '</p><h2>' + tr('دليل المشروع للحصول على شهادة جامعية – مؤسسة ناشئة في إطار القرار الوزاري 1275', 'Guide du projet pour obtenir un diplôme / startup dans le cadre de l’arrêté ministériel 1275', 'Diploma / startup project under ministerial decree 1275') + '</h2><h1>' + esc(name) + '</h1><p>' + v(c.year) + '</p></div>' },
+    { h: tr('بطاقة معلومات', 'Carte d’information', 'Information card'), b: cardTables() },
+    { h: tr('المحور الأول: تقديم المشروع', 'Premier axe : Présentation du projet', 'Axis 1: Project'), b: sub([
+      [tr('1. فكرة المشروع (الحل المقترح)', '1. L’idée de projet (solution proposée)', '1. Idea'), pairs([[tr('مجال النشاط', 'Domaine d’activité', 'Field'), val('projSector')], [tr('الفكرة', 'Idée', 'Idea'), val('projIdea')], [tr('كيف نشأت وتطورت؟', 'Comment l’idée est-elle née ?', 'Origin'), G('origin')], [tr('ماذا ستفعلون؟', 'Qu’allez-vous faire ?', 'What'), F.idea.solution], [tr('كيف؟', 'Comment ?', 'How'), G('how')], [tr('من سينجزه؟', 'Qui ?', 'Who'), G('who')], [tr('أين؟', 'Où ?', 'Where'), G('where')]])],
+      [tr('2. القيم المقترحة', '2. Les valeurs proposées', '2. Value'), picked(VALUES())],
+      [tr('3. فريق العمل', '3. Équipe de travail', '3. Team'), pairs([[tr('الأعضاء ومؤهلاتهم وتكويناتهم', 'Membres, compétences et formations', 'Members and skills'), F.idea.team], [tr('توزيع المهام', 'Répartition des tâches', 'Roles'), G('roles')], [tr('طرق التواصل', 'Communication', 'Communication'), G('comm')]])],
+      [tr('4. أهداف المشروع', '4. Objectifs du projet', '4. Objectives'), pairs([[tr('المدى القصير', 'Court terme', 'Short term'), G('obj_s')], [tr('المدى المتوسط', 'Moyen terme', 'Medium term'), G('obj_m')], [tr('المدى الطويل', 'Long terme', 'Long term'), G('obj_l')], [tr('الحصة السوقية المستهدفة', 'Part de marché visée', 'Target share'), G('share') ? G('share') + ' %' : '']])],
+      [tr('5. رزنامة إنجاز المشروع (بالأشهر)', '5. Calendrier de réalisation (mois)', '5. Schedule'), ganttTable()]]) },
+    { h: tr('المحور الثاني: الجوانب الابتكارية', 'Deuxième axe : Aspects innovants', 'Axis 2: Innovation'), b: sub([
+      [tr('1. طبيعة الابتكارات', '1. Nature des innovations', '1. Nature'), '<p><b>' + (innovationType() || todo()) + '</b></p>' + txt(F.idea.innovation)],
+      [tr('2. مجالات الابتكار', '2. Domaines d’innovation', '2. Domains'), picked(DOMAINS())]]) },
+    { h: tr('المحور الثالث: التحليل الاستراتيجي للسوق', 'Troisième axe : Analyse stratégique du marché', 'Axis 3: Market'), b: sub([
+      [tr('1. قطاع السوق', '1. Le segment du marché', '1. Segment'), pairs([[tr('السوق المحتمل: من يشتري ولماذا وأين وكم؟', 'Marché potentiel', 'Potential market'), G('potential')], [tr('السوق المستهدف', 'Marché cible', 'Target market'), F.market.segment], [tr('لماذا هذا السوق؟', 'Pourquoi ce marché ?', 'Why'), G('why')], [tr('إمكانية عقود الشراء', 'Contrats d’achat possibles', 'Purchase contracts'), G('contracts')]]) + '<p>TAM: ' + fmt(z.tam) + ' | SAM: ' + fmt(z.sam) + ' | SOM: ' + fmt(z.som) + ' DZD</p>' + txt(F.market.source)],
+      [tr('2. قياس شدة المنافسة', '2. Mesure de l’intensité de la concurrence', '2. Competition'), compTable() + txt(F.market.supply)],
+      [tr('3. الاستراتيجية التسويقية', '3. La stratégie marketing', '3. Marketing'), pairs([[tr('الاستراتيجية والميزانية', 'Stratégie', 'Strategy'), G('mkt')], [tr('المنتج', 'Produit', 'Product'), F.market.product], [tr('السعر', 'Prix', 'Price'), F.market.price], [tr('التوزيع', 'Distribution', 'Place'), F.market.place], [tr('الترويج', 'Promotion', 'Promotion'), F.market.promo]])],
+      ['SWOT', pairs(SW().map(x => [x[1], listText(x[0])]))]]) },
+    { h: tr('المحور الرابع: خطة الإنتاج والتنظيم', 'Quatrième axe : Plan de production et d’organisation', 'Axis 4: Production'), b: sub([
+      [tr('1. عملية الإنتاج', '1. Le processus de production', '1. Process'), processHtml()],
+      [tr('2. التموين', '2. L’approvisionnement', '2. Procurement'), pairs([[tr('سياسة الشراء', 'Politique d’achat', 'Purchasing'), G('buy')], [tr('أهم الموردين', 'Principaux fournisseurs', 'Suppliers'), G('suppliers')], [tr('سياسة الدفع وآجال الاستلام', 'Paiement et délais de réception', 'Terms'), G('terms')]])],
+      [tr('3. اليد العاملة', '3. La main d’œuvre', '3. Workforce'), '<p>' + tr('المناصب المباشرة: ', 'Emplois directs : ', 'Direct jobs: ') + headcount + ' — ' + tr('غير المباشرة: ', 'Indirects : ', 'Indirect: ') + (G('indirect') || '—') + '</p>' + pairs([[tr('طبيعتها ومكانها', 'Nature et emplacement', 'Type and location'), F.memoir.organisation], [tr('اللجوء إلى المناولة', 'Recours à la sous-traitance', 'Subcontracting'), G('subcontract')]])],
+      [tr('4. الشركاء الرئيسيون', '4. Les principaux partenaires', '4. Partners'), txt(G('partners') || val('bmc1'))]]) },
+    { h: tr('المحور الخامس: الخطة المالية', 'Cinquième axe : Plan financier', 'Axis 5: Finance'), b: sub(financeBlocks()) },
+    { h: tr('المحور السادس: النموذج الأولي التجريبي', 'Sixième axe : Prototype expérimental', 'Axis 6: Prototype'), b: sub([
+      [tr('الوصف', 'Description', 'Description'), txt(F.memoir.prototype)], [tr('مراحل الإنجاز', 'Étapes de réalisation', 'Steps'), txt(G('proto_steps'))],
+      [tr('الفيديو والصور', 'Vidéo et photos', 'Video and photos'), (G('video') ? '<p>' + esc(G('video')) + '</p>' : '') + (photosHtml() || (G('video') ? '' : '<p>' + todo() + '</p>'))]]) },
+    { h: tr('الملحق 4: نموذج العمل', 'Annexe 4 : Modèle d’affaires (BMC)', 'Annex 4: Business model'), b: bmcGrid() }];
+}
+
+/* ── نسبة اكتمال كل محور ── */
+function completeness() {
+  const has = v => !!String(v || '').trim(), any = list => list.some(x => G(x[0])), M = model(), g = G;
+  const A = (label, items) => ({ label, items, pct: Math.round(items.filter(x => x[1]).length / items.length * 100), missing: items.filter(x => !x[1]).map(x => x[0]) });
+  return [
+    A(tr('بطاقة المعلومات', 'Carte d’information', 'Card'), [[tr('المشرف', 'Encadrant', 'Supervisor'), has(g('e0n'))], [tr('الطالب 01', 'Étudiant 01', 'Student 1'), has(g('s1n'))]]),
+    A(tr('1. تقديم المشروع', '1. Présentation', '1. Project'), [[tr('الفكرة', 'Idée', 'Idea'), has(val('projIdea'))], [tr('مجال النشاط', 'Domaine', 'Field'), has(val('projSector'))], [tr('نشأة الفكرة', 'Origine', 'Origin'), has(g('origin'))], [tr('الحل', 'Solution', 'Solution'), has(F.idea.solution)], [tr('كيف ومن وأين', 'Comment, qui, où', 'How, who, where'), has(g('how')) && has(g('who')) && has(g('where'))], [tr('القيم', 'Valeurs', 'Values'), any(VALUES())], [tr('الفريق', 'Équipe', 'Team'), has(F.idea.team) && has(g('roles')) && has(g('comm'))], [tr('الأهداف', 'Objectifs', 'Objectives'), has(g('obj_s')) && has(g('obj_m')) && has(g('obj_l'))], [tr('الحصة المستهدفة', 'Part de marché', 'Share'), has(g('share'))]]),
+    A(tr('2. الجوانب الابتكارية', '2. Innovation', '2. Innovation'), [[tr('طبيعة الابتكار', 'Nature', 'Nature'), !!innovationType()], [tr('مجالات الابتكار', 'Domaines', 'Domains'), any(DOMAINS())], [tr('وصف الابتكار', 'Description', 'Description'), has(F.idea.innovation)]]),
+    A(tr('3. السوق', '3. Marché', '3. Market'), [[tr('السوق المحتمل', 'Potentiel', 'Potential'), has(g('potential'))], [tr('السوق المستهدف', 'Cible', 'Target'), has(F.market.segment) && has(g('why'))], [tr('حجم السوق', 'Taille', 'Size'), sizing().som > 0], [tr('مصادر الأرقام', 'Sources', 'Sources'), has(F.market.source)], [tr('منافسان على الأقل', '2 concurrents', '2 competitors'), comps().filter(x => x.n && x.f && x.w).length >= 2], [tr('الاستراتيجية التسويقية', 'Marketing', 'Marketing'), has(g('mkt')) && ['product', 'price', 'place', 'promo'].every(k => has(F.market[k]))]]),
+    A(tr('4. الإنتاج والتنظيم', '4. Production', '4. Production'), [[tr('مراحل الإنتاج', 'Processus', 'Process'), has(F.memoir.production)], [tr('التموين', 'Approvisionnement', 'Procurement'), has(g('buy')) && has(g('suppliers')) && has(g('terms'))], [tr('اليد العاملة', 'Main d’œuvre', 'Workforce'), emps.length > 0 && has(F.memoir.organisation)], [tr('الشركاء', 'Partenaires', 'Partners'), has(g('partners') || val('bmc1'))]]),
+    A(tr('5. الخطة المالية', '5. Finance', '5. Finance'), [[tr('المبيعات والأسعار', 'Ventes', 'Sales'), M.hasData], [tr('الاستثمارات', 'Investissements', 'Investments'), M.capex > 0], [tr('المصاريف', 'Charges', 'Expenses'), M.otherY1 > 0], [tr('الأجور', 'Salaires', 'Salaries'), M.wagesY1 > 0], [tr('مصادر التمويل', 'Financement', 'Funding'), has(g('funding')) && M.equity + M.loan > 0]]),
+    A(tr('6. النموذج الأولي', '6. Prototype', '6. Prototype'), [[tr('الوصف', 'Description', 'Description'), has(F.memoir.prototype)], [tr('المراحل', 'Étapes', 'Steps'), has(g('proto_steps'))], [tr('صور أو فيديو', 'Photos ou vidéo', 'Photos or video'), has(g('video')) || (F.guide.photos || []).length > 0]]),
+    A(tr('الملحق: BMC', 'Annexe : BMC', 'BMC'), [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [t('b' + n), has(val('bmc' + n))]))];
+}
+
+/* ── ملف طلب لابل «مشروع مبتكر» ── */
+function labelSections() {
+  return [
+    { h: '', b: '<div style="text-align:center"><h1>' + tr('ملف طلب وسم «مشروع مبتكر»', 'Dossier de demande du label « Projet innovant »', '“Innovative project” label application') + '</h1><h2>' + esc(val('projName') || 'Project') + '</h2></div>' },
+    { h: tr('1. تقديم المشروع وجانبه الابتكاري', '1. Présentation du projet et de son innovation', '1. Project and innovation'), b: pairs([[tr('الفكرة', 'Idée', 'Idea'), val('projIdea')], [tr('المشكلة', 'Problème', 'Problem'), F.idea.problem], [tr('الحل', 'Solution', 'Solution'), F.idea.solution], [tr('الابتكار', 'Innovation', 'Innovation'), [innovationType(), F.idea.innovation].filter(Boolean).join('\n')], [tr('النموذج الأولي', 'Prototype', 'Prototype'), F.memoir.prototype]]) },
+    { h: tr('2. إمكانات النمو الاقتصادي', '2. Potentiel de croissance économique', '2. Growth potential'), b: pairs([[tr('لماذا يمكن أن ينمو بسرعة؟', 'Pourquoi une forte croissance ?', 'Why fast growth?'), G('growth')], [tr('السوق', 'Marché', 'Market'), [F.market.segment, sizing().som ? 'SOM: ' + fmt(sizing().som) + ' DZD' : ''].filter(Boolean).join('\n')]]) + (model().hasData ? tables(model()).ca : '') },
+    { h: tr('3. مؤهلات الفريق وخبرته', '3. Qualifications et expérience de l’équipe', '3. Team'), b: pairs([[tr('الأعضاء', 'Membres', 'Members'), F.idea.team], [tr('توزيع المهام', 'Rôles', 'Roles'), G('roles')]]) },
+    { h: tr('4. الملكية الفكرية والجوائز (إن وجدت)', '4. Propriété intellectuelle et prix (le cas échéant)', '4. IP and awards'), b: '<p>' + (G('ip') ? nl(G('ip')) : '—') + '</p>' }];
+}
+function labelCard() {
+  return card('🏷️ ' + tr('اللابل (startup.dz)', 'Le label (startup.dz)', 'Label (startup.dz)'),
+    note(tr('شهادة المذكرة (القرار 1275) شيء، واللابل شيء آخر تمنحه اللجنة الوطنية. «مشروع مبتكر» لمن لم ينشئ شركة بعد. تحققي من الشروط على startup.dz قبل الإيداع.', 'Le diplôme (arrêté 1275) et le label sont distincts. « Projet innovant » concerne les porteurs sans société. Vérifiez sur startup.dz.', 'The diploma and the label are separate. “Innovative project” is for founders without a company. Check startup.dz.')) +
+    gf('growth', tr('إمكانات النمو: لماذا يمكن أن يكبر المشروع بسرعة؟', 'Potentiel de croissance', 'Growth potential')) + gf('ip', tr('براءات أو ملكية فكرية أو جوائز (إن وجدت)', 'Propriété intellectuelle, prix', 'IP and awards')) +
+    '<div class="toolbar">' + btn('view:label', '👁 ' + tr('معاينة ملف اللابل', 'Aperçu du dossier', 'Preview'), 'btn-ai') + btn('pdf:label', '📄 PDF') + btn('word:label', '📝 Word') + '</div>' +
+    '<p style="font-size:12px">' + tr('إذا كانت لديك شركة (لابل «مؤسسة ناشئة»): السجل التجاري، NIF وNIS، القانون الأساسي، شهادة CNAS وقائمة الأجراء، شهادة CASNOS، القوائم المالية للسنة، خطة أعمال، ومؤهلات الفريق. وعمر الشركة 8 سنوات على الأكثر.', 'Société existante (label Start-up) : registre du commerce, NIF, NIS, statuts, CNAS et liste des salariés, CASNOS, états financiers, plan d’affaires, qualifications ; 8 ans maximum.', 'Existing company: trade register, tax IDs, statutes, CNAS, CASNOS, financial statements, business plan, qualifications; 8 years old at most.') + '</p>');
+}
+
+/* ── الواجهة ── */
+let step = 'check';
+const STEPS = () => [['check', '✅ ' + tr('المتابعة', 'Suivi', 'Progress')], ['card', tr('البطاقة', 'Carte', 'Card')], ['a1', tr('محور 1', 'Axe 1', 'Axis 1')], ['a2', tr('محور 2', 'Axe 2', 'Axis 2')], ['a3', tr('محور 3', 'Axe 3', 'Axis 3')], ['a4', tr('محور 4', 'Axe 4', 'Axis 4')], ['a5', tr('محور 5', 'Axe 5', 'Axis 5')], ['a6', tr('محور 6', 'Axe 6', 'Axis 6')]];
+const two = list => '<div class="grid">' + list.join('') + '</div>';
+function stepBody() {
+  if (step === 'check') {
+    const C = completeness(), total = Math.round(C.reduce((s, x) => s + x.pct, 0) / C.length);
+    return card('✅ ' + tr('اكتمال ملف الدليل: ', 'Dossier complété : ', 'File completeness: ') + total + '%',
+      table([tr('القسم', 'Partie', 'Part'), '%', tr('ما ينقص', 'Manquant', 'Missing')], C.map(x => [x.label, x.pct + '%', x.missing.join(tr('، ', ', ', ', ')) || '✔'])) +
+      h3(tr('تنبيهات مالية وتسويقية', 'Alertes', 'Warnings')) + '<ul>' + diagnose().map(x => '<li>' + x + '</li>').join('') + '</ul>' +
+      note(tr('النسبة تقيس ملء الخانات فقط، لا جودة المحتوى، ولا تضمن الحصول على الشهادة أو اللابل.', 'Ce score mesure le remplissage, pas la qualité ; il ne garantit ni diplôme ni label.', 'This measures filled fields, not quality, and guarantees no diploma or label.')) +
+      '<div class="toolbar">' + btn('view:memoir', '👁 ' + tr('معاينة المذكرة', 'Aperçu', 'Preview'), 'btn-ai') + btn('pdf:memoir', '📄 PDF') + btn('word:memoir', '📝 Word') + btn('deck', '🎤 Pitch Deck', 'btn-success') + btn('ppt', '📥 PPT', 'btn-success') + '</div>') + '<div class="card" id="fx-preview0" style="display:none;overflow-x:auto"></div>' + labelCard();
+  }
+  if (step === 'card') return card(tr('بطاقة معلومات', 'Carte d’information', 'Information card'),
+    [['e0', tr('المشرف الرئيسي', 'Encadrant principal', 'Main supervisor')], ['e1', tr('المشرف المساعد 01', 'Co-encadrant 01', 'Co-supervisor 1')], ['e2', tr('المشرف المساعد 02', 'Co-encadrant 02', 'Co-supervisor 2')]].map(x => two([gf(x[0] + 'n', x[1], 'text'), gf(x[0] + 's', tr('التخصص', 'Spécialité', 'Speciality'), 'text')])).join('') +
+    [1, 2, 3].map(i => '<div class="grid3">' + gf('s' + i + 'n', tr('الطالب ', 'Étudiant ', 'Student ') + '0' + i, 'text') + gf('s' + i + 'f', tr('الكلية', 'Faculté', 'Faculty'), 'text') + gf('s' + i + 's', tr('التخصص', 'Spécialité', 'Speciality'), 'text') + '</div>').join('') +
+    two([field('memoir.univ', tr('الجامعة', 'Université', 'University')), field('memoir.year', tr('السنة الجامعية', 'Année universitaire', 'Year'))]));
+  if (step === 'a1') return card(tr('المحور الأول: تقديم المشروع', 'Axe 1 : Présentation du projet', 'Axis 1'),
+    note(tr('اسم المشروع والقطاع والفكرة تُملأ في تبويب «معلومات».', 'Nom, secteur et idée : onglet « Infos ».', 'Name, sector and idea are in the Info tab.')) +
+    gf('origin', tr('كيف بدأت الفكرة وتطورت؟', 'Comment l’idée a-t-elle germé ?', 'Origin')) + field('idea.solution', tr('ماذا ستفعلون؟ (الحل)', 'Qu’allez-vous faire ?', 'Solution'), 'area') +
+    two([gf('how', tr('كيف سيتم ذلك؟', 'Comment ?', 'How?')), gf('who', tr('من سينجزه؟', 'Qui ?', 'Who?')), gf('where', tr('أين سينجز؟', 'Où ?', 'Where?'))]) +
+    h3(tr('القيم المقترحة', 'Valeurs proposées', 'Value')) + VALUES().map(x => check(x[0], x[1])).join('') +
+    h3(tr('فريق العمل', 'Équipe', 'Team')) + field('idea.team', tr('الأسماء والمؤهلات والتكوينات', 'Membres, compétences, formations', 'Members and skills'), 'area') + two([gf('roles', tr('من يقوم بماذا؟', 'Qui fait quoi ?', 'Who does what?')), gf('comm', tr('طرق التواصل بين الأعضاء', 'Communication', 'Communication'))]) +
+    h3(tr('الأهداف', 'Objectifs', 'Objectives')) + two([gf('obj_s', tr('المدى القصير', 'Court terme', 'Short term')), gf('obj_m', tr('المدى المتوسط', 'Moyen terme', 'Medium term')), gf('obj_l', tr('المدى الطويل', 'Long terme', 'Long term')), gf('share', tr('الحصة السوقية المستهدفة %', 'Part de marché visée %', 'Target share %'), 'number')]) +
+    h3(tr('رزنامة الإنجاز', 'Calendrier', 'Schedule')) + ganttEditor() + '<div id="fx-gantt">' + ganttTable() + '</div>');
+  if (step === 'a2') {
+    const lv = [['', '—'], ['low', tr('ضعيف', 'Faible', 'Low')], ['high', tr('مرتفع', 'Élevé', 'High')]];
+    return card(tr('المحور الثاني: الجوانب الابتكارية', 'Axe 2 : Aspects innovants', 'Axis 2'),
+      two([gf('unc_market', tr('عدم اليقين في السوق (هل الطلب جديد وغير مؤكد؟)', 'Incertitude du marché', 'Market uncertainty'), 'select', { options: lv }), gf('unc_tech', tr('عدم اليقين التكنولوجي (هل التقنية جديدة وغير مجربة؟)', 'Incertitude technologique', 'Technology uncertainty'), 'select', { options: lv })]) +
+      '<div class="result" id="fx-inno">' + (innovationType() || '—') + '</div>' + field('idea.innovation', tr('صفي الجانب الابتكاري', 'Décrivez l’innovation', 'Describe the innovation'), 'area') +
+      h3(tr('مجالات الابتكار', 'Domaines d’innovation', 'Domains')) + DOMAINS().map(x => check(x[0], x[1])).join(''));
+  }
+  if (step === 'a3') return card(tr('المحور الثالث: التحليل الاستراتيجي للسوق', 'Axe 3 : Marché', 'Axis 3'),
+    gf('potential', tr('السوق المحتمل: من يشتري؟ لماذا؟ أين؟ وكم عددهم؟', 'Marché potentiel', 'Potential market')) + two([field('market.segment', tr('السوق المستهدف', 'Marché cible', 'Target market'), 'area'), gf('why', tr('لماذا اخترتم هذا السوق؟', 'Pourquoi ?', 'Why?')), gf('contracts', tr('إمكانية عقود شراء مع زبائن مهمين', 'Contrats d’achat', 'Contracts')), field('market.source', tr('مصادر الأرقام (مهم للجنة)', 'Sources des chiffres', 'Sources'), 'area')]) +
+    '<div class="toolbar">' + btn('go:fx3', '🔎 ' + tr('حساب TAM/SAM/SOM وSWOT وPESTEL', 'TAM/SAM/SOM, SWOT, PESTEL', 'Sizing, SWOT, PESTEL')) + '</div>' +
+    h3(tr('المنافسون', 'Concurrents', 'Competitors')) + compEditor() + h3(tr('الاستراتيجية التسويقية والمزيج 4P', 'Stratégie marketing (4P)', 'Marketing mix')) + gf('mkt', tr('الاستراتيجية حسب إمكانياتكم المالية', 'Stratégie selon vos moyens', 'Strategy')) +
+    two([['product', tr('المنتج', 'Produit', 'Product')], ['price', tr('السعر', 'Prix', 'Price')], ['place', tr('التوزيع', 'Distribution', 'Place')], ['promo', tr('الترويج', 'Promotion', 'Promotion')]].map(x => field('market.' + x[0], x[1], 'area'))));
+  if (step === 'a4') return card(tr('المحور الرابع: خطة الإنتاج والتنظيم', 'Axe 4 : Production', 'Axis 4'),
+    field('memoir.production', tr('مراحل الإنتاج أو تقديم الخدمة (مرحلة في كل سطر)', 'Étapes de production (une par ligne)', 'Production steps (one per line)'), 'area') +
+    two([gf('buy', tr('سياسة الشراء (مواد ولوازم وتجهيزات)', 'Politique d’achat', 'Purchasing')), gf('suppliers', tr('أهم الموردين', 'Fournisseurs', 'Suppliers')), gf('terms', tr('سياسة الدفع وآجال الاستلام', 'Paiement et délais', 'Terms')), gf('indirect', tr('المناصب غير المباشرة (عدد)', 'Emplois indirects', 'Indirect jobs'), 'number'), field('memoir.organisation', tr('نوع اليد العاملة ومكانها', 'Nature de la main d’œuvre et emplacement', 'Workforce type'), 'area'), gf('subcontract', tr('هل ستلجؤون إلى المناولة؟', 'Sous-traitance ?', 'Subcontracting?')), gf('partners', tr('الشركاء (موردون، مخابر، بنوك، حاضنات...)', 'Partenaires', 'Partners'))]) +
+    note(tr('المناصب المباشرة تُحسب من تبويب «الرواتب».', 'Les emplois directs viennent de l’onglet Salaires.', 'Direct jobs come from the Salaries tab.')));
+  if (step === 'a5') {
+    const cats = [['other', tr('عتاد وأخرى', 'Matériel / autres', 'Equipment')], ['build', tr('مبنى', 'Bâtiment', 'Building')], ['land', tr('أرض (لا تهتلك)', 'Terrain', 'Land')], ['intang', tr('معنوي (برمجيات، براءة)', 'Incorporel', 'Intangible')]];
+    return card(tr('المحور الخامس: الخطة المالية', 'Axe 5 : Plan financier', 'Axis 5'),
+      note(tr('الاستثمارات والمكونات والمصاريف من تبويب «التكاليف»، والأجور من «الرواتب»، والكمية والسعر من «معلومات».', 'Données des onglets Coûts, Salaires et Infos.', 'Data comes from the Costs, Salaries and Info tabs.')) +
+      h3(tr('تصنيف الاستثمارات في الميزانية', 'Catégorie des immobilisations', 'Asset categories')) + (investItems.length ? two(investItems.map((a, n) => gf('cat_' + n, esc(a.name || '#' + (n + 1)), 'select', { options: cats }))) : note('—')) +
+      h3(tr('المنتجات', 'Produits', 'Products')) + gf('pA_name', tr('اسم المنتج أ (كميته وسعره من «معلومات»)', 'Nom du produit A', 'Product A name'), 'text') +
+      ['B', 'C'].map(k => '<div class="grid">' + gf('p' + k + '_name', tr('منتج إضافي ', 'Produit ', 'Product ') + k, 'text') + gf('p' + k + '_units', tr('الكمية السنة 1', 'Quantité an 1', 'Units Y1'), 'number') + gf('p' + k + '_price', tr('سعر الوحدة دج', 'Prix HT', 'Price'), 'number') + gf('p' + k + '_cost', tr('تكلفة الوحدة دج', 'Coût unitaire', 'Unit cost'), 'number') + '</div>').join('') +
+      two([gf('opt', tr('السيناريو المتفائل: مبيعات + % (20)', 'Optimiste +% (20)', 'Optimistic +% (20)'), 'number'), gf('pess', tr('السيناريو المتشائم: مبيعات − % (30)', 'Pessimiste −% (30)', 'Pessimistic −% (30)'), 'number')]) +
+      gf('funding', tr('طرق ومصادر التمويل', 'Modes et sources de financement', 'Funding sources')) +
+      '<div class="toolbar">' + btn('go:fx4', '⚙️ ' + tr('النمو، الضريبة، الإعفاء، الآجال، القرض', 'Hypothèses (IBS, délais, emprunt)', 'Assumptions')) + btn('show', '🔄 ' + tr('عرض الجداول', 'Afficher les tableaux', 'Show tables'), 'btn-success') + '</div>') +
+      '<div class="card" id="fx-gfin">' + sub(financeBlocks()) + '</div>';
+  }
+  return card(tr('المحور السادس: النموذج الأولي التجريبي', 'Axe 6 : Prototype', 'Axis 6'),
+    field('memoir.prototype', tr('وصف النموذج الأولي', 'Description', 'Description'), 'area') + gf('proto_steps', tr('مراحل إنجازه', 'Étapes de réalisation', 'Steps')) + gf('video', tr('رابط فيديو العرض', 'Lien vidéo', 'Video link'), 'text') +
+    '<label>' + tr('صور النموذج (4 على الأكثر)', 'Photos (4 max)', 'Photos (max 4)') + '</label><input type="file" accept="image/*" multiple data-photos="1"><div>' + photosHtml() + '</div>' + ((F.guide.photos || []).length ? '<div class="toolbar">' + btn('photoclear', '🗑 ' + tr('حذف الصور', 'Supprimer', 'Remove')) + '</div>' : ''));
+}
+function renderGuide() {
+  return '<div class="toolbar" style="flex-wrap:wrap">' + STEPS().map(x => btn('step:' + x[0], x[1], x[0] === step ? 'btn-ai' : 'btn-primary')).join('') + '</div>' + stepBody();
+}
+function addPhotos(files) {
+  Array.from(files).slice(0, 4).forEach(file => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 700 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      F.guide.photos = (F.guide.photos || []).concat(c.toDataURL('image/jpeg', 0.7)).slice(-4);
+      URL.revokeObjectURL(img.src); render('fx0'); triggerAutoSave();
+    };
+    img.src = URL.createObjectURL(file);
+  });
+}
+/* يعيد true إذا كان الحدث خاصاً بتبويب الدليل */
+function guideEdit(e) {
+  const el = e.target, d = el.dataset || {};
+  if (d.photos) { if (e.type === 'change') addPhotos(el.files); return true; }
+  if (d.gcheck) { F.guide[d.gcheck] = el.checked ? 1 : ''; if (e.type === 'change') render('fx0'); triggerAutoSave(); return true; }
+  if (d.task) { const [i, k] = d.task.split(':'); const list = tasks(); list[i][k] = el.value; F.guide.tasks = list; if ($('fx-gantt')) $('fx-gantt').innerHTML = ganttTable(); triggerAutoSave(); return true; }
+  if (d.comp) { const [i, k] = d.comp.split(':'); comps()[i][k] = el.value; triggerAutoSave(); return true; }
+  return false;
+}
+function guideClick(act, arg) {
+  if (act === 'step') { step = arg; render('fx0'); }
+  if (act === 'go') showTab(arg);
+  if (act === 'show') render('fx0');
+  if (act === 'taskadd') { F.guide.tasks = tasks().concat({ n: '', s: 1, d: 1, r: '' }); render('fx0'); }
+  if (act === 'taskdel') { F.guide.tasks = tasks().filter((x, i) => i !== Number(arg)); render('fx0'); }
+  if (act === 'compadd') { comps().push({}); render('fx0'); }
+  if (act === 'photoclear') { F.guide.photos = []; render('fx0'); }
+  if (['taskadd', 'taskdel', 'compadd', 'photoclear'].includes(act)) triggerAutoSave();
+}
+
+/* ═════════════ الدراسة التلقائية: من شرح الفكرة إلى ملف كامل ═════════════ */
+let autoLog = '';
+const AI_SECTIONS = () => [
+  ['idea', tr('الفكرة والابتكار', 'Idée et innovation', 'Idea and innovation'),
+    '{"projSector":"","projTarget":"","problem":"","solution":"","innovation":"","origin":"","how":"","where":"","values":{"v_new|v_perf|v_flex|v_task|v_design|v_cost|v_risk|v_access|v_easy":"شرح قصير (اختر 3 مناسبة فقط)"},"domains":{"d_proc|d_func|d_cust|d_offer|d_model":"شرح قصير (المناسبة فقط)"},"unc_market":"low|high","unc_tech":"low|high","obj_s":"","obj_m":"","obj_l":"","share":0,"growth":""}'],
+  ['market', tr('السوق والمنافسة', 'Marché et concurrence', 'Market'),
+    '{"segment":"","potential":"","why":"","contracts":"","persona":"","demand":"","supply":"","product":"","price":"","place":"","promo":"","mkt":"","population":0,"spend":0,"freq":1,"samPct":0,"somPct":0,"competitors":[{"n":"","t":"مباشر أو غير مباشر","f":"","w":""}],"swotS":[""],"swotW":[""],"swotO":[""],"swotT":[""],"pestel":{"p":"","ec":"","s":"","t":"","en":"","l":""}}'],
+  ['ops', tr('الإنتاج ونموذج العمل', 'Production et modèle', 'Operations and model'),
+    '{"production":["مرحلة"],"buy":"","suppliers":"أنواع الموردين","terms":"","organisation":"","subcontract":"","partners":"","prototype":"ما يجب أن يتضمنه النموذج الأولي","proto_steps":"","bmc1":"شركاء","bmc2":"أنشطة","bmc3":"القيمة","bmc4":"العملاء","bmc5":"القنوات","bmc6":"العلاقات","bmc7":"الموارد","bmc8":"الإيرادات","bmc9":"التكاليف","lean":{"metrics":"","advantage":"","uvp":""},"tasks":[{"n":"","s":1,"d":1,"r":""}]}'],
+  ['money', tr('الفرضيات المالية', 'Hypothèses financières', 'Financial assumptions'),
+    '{"projPrice":0,"projUnits":0,"invest":[{"name":"","cost":0,"qty":1,"dep":5}],"bom":[{"name":"تكلفة متغيرة للوحدة الواحدة","cost":0,"qty":1}],"fixed":[{"name":"مصروف شهري غير الأجور","cost":0}],"staff":[{"role":"","count":1,"salary":0}],"funding":""}']
+];
+function baseInfo() {
+  return ['اسم المشروع: ' + val('projName'), 'شرح الفكرة: ' + val('projIdea'), 'نوع المشروع: ' + val('projType'), 'مكان الإنجاز: ' + G('where'), 'رأس المال المتوفر (دج): ' + val('projCapital'), 'الفريق: ' + (F.idea.team || ''), 'سعر البيع المقترح من الطالب: ' + val('projPrice')].join('\n');
+}
+const RULES = () => 'أنت خبير مؤسسات ناشئة في الجزائر تساعد طالباً على إعداد ملف القرار 1275. اكتب النصوص بـ' + (L === 'fr' ? 'الفرنسية' : L === 'en' ? 'الإنجليزية' : 'العربية') +
+  '. الأرقام بالدينار الجزائري وتكون فرضيات واقعية ومتحفظة، والأجور شهرية. لا تختلق نتائج استبيانات أو مصادر أو أسماء أشخاص أو حصصاً سوقية. أجب بـ JSON صالح فقط دون أي شرح، بنفس مفاتيح القالب.';
+const promptFor = sec => RULES() + '\n\nمعلومات المشروع:\n' + baseInfo() + '\n\nالقالب:\n' + sec[2];
+const fullPrompt = () => RULES() + '\n\nمعلومات المشروع:\n' + baseInfo() + '\n\nأرجع كائناً واحداً بهذه المفاتيح: ' + AI_SECTIONS().map(s => '"' + s[0] + '": ' + s[2]).join(' , ');
+function parseJson(text) {
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a < 0 || b < a) throw new Error(tr('الرد ليس JSON', 'Réponse non JSON', 'Not JSON'));
+  return JSON.parse(text.slice(a, b + 1));
+}
+/* تملأ الخانات الفارغة فقط: ما كتبه الطالب لا يتغير */
+function applyStudy(sec, j) {
+  let n = 0;
+  const s = v => (Array.isArray(v) ? v.filter(Boolean).join('\n') : v == null || typeof v === 'object' ? '' : String(v)).trim();
+  const set = (path, v) => { const [g, k] = path.split('.'); if (!s(F[g][k]) && s(v) && s(v) !== '0') { F[g][k] = s(v); n++; } };
+  const id = (i, v) => { const el = $(i); if (el && !el.value.trim() && s(v) && s(v) !== '0') { el.value = s(v); n++; } };
+  const arr = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
+  if (sec === 'idea') {
+    id('projSector', j.projSector); id('projTarget', j.projTarget);
+    ['problem', 'solution', 'innovation'].forEach(k => set('idea.' + k, j[k]));
+    ['origin', 'how', 'where', 'obj_s', 'obj_m', 'obj_l', 'share', 'growth'].forEach(k => set('guide.' + k, j[k]));
+    ['unc_market', 'unc_tech'].forEach(k => { if (['low', 'high'].includes(j[k])) set('guide.' + k, j[k]); });
+    [[VALUES(), j.values], [DOMAINS(), j.domains]].forEach(([list, got]) => list.forEach(x => { if (got && s(got[x[0]])) { F.guide[x[0]] = 1; set('guide.' + x[0] + '_t', got[x[0]]); } }));
+  }
+  if (sec === 'market') {
+    ['segment', 'persona', 'demand', 'supply', 'product', 'price', 'place', 'promo', 'population', 'spend', 'freq', 'samPct', 'somPct'].forEach(k => set('market.' + k, j[k]));
+    ['potential', 'why', 'contracts', 'mkt'].forEach(k => set('guide.' + k, j[k]));
+    if (!comps().some(c => c.n) && arr(j.competitors).length) { F.guide.comps = arr(j.competitors).map(c => ({ n: s(c.n), t: s(c.t), p: '', f: s(c.f), w: s(c.w) })); n++; }
+    SW().forEach(x => { const el = $(x[0]), items = [].concat(j[x[0]] || []).map(s).filter(Boolean); if (el && !el.textContent.trim() && items.length) { el.innerHTML = items.map(i => '<li>' + esc(i) + '</li>').join(''); $('swotResult').style.display = 'block'; n++; } });
+    PESTEL().forEach(x => set('pestel.' + x[0], (j.pestel || {})[x[0]]));
+  }
+  if (sec === 'ops') {
+    set('memoir.production', j.production); set('memoir.organisation', j.organisation); set('memoir.prototype', j.prototype);
+    ['buy', 'suppliers', 'terms', 'subcontract', 'partners', 'proto_steps'].forEach(k => set('guide.' + k, j[k]));
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(i => id('bmc' + i, j['bmc' + i]));
+    ['metrics', 'advantage', 'uvp'].forEach(k => set('lean.' + k, (j.lean || {})[k]));
+    if (!Array.isArray(F.guide.tasks) && arr(j.tasks).length) { F.guide.tasks = arr(j.tasks).map(x => ({ n: s(x.n), s: Math.max(1, num(x.s)), d: Math.max(1, num(x.d)), r: s(x.r) })); n++; }
+  }
+  if (sec === 'money') {
+    id('projPrice', num(j.projPrice)); id('projUnits', num(j.projUnits)); set('guide.funding', j.funding);
+    const pos = v => Math.max(0, num(v));
+    if (!investItems.length) investItems = arr(j.invest).map(x => ({ name: s(x.name), cost: pos(x.cost), qty: pos(x.qty) || 1, dep: pos(x.dep) || 5 }));
+    if (!bomItems.length) bomItems = arr(j.bom).map(x => ({ name: s(x.name), cost: pos(x.cost), qty: pos(x.qty) || 1 }));
+    if (!fixedItems.length) fixedItems = arr(j.fixed).map(x => ({ name: s(x.name), cost: pos(x.cost) }));
+    if (!emps.length) emps = arr(j.staff).map(x => ({ role: s(x.role), count: pos(x.count) || 1, salary: pos(x.salary) }));
+    renderInvest(); renderBOM(); renderFixed(); renderEmps();
+    n += investItems.length + bomItems.length + fixedItems.length + emps.length;
+  }
+  return n;
+}
+function finishStudy() {
+  F.guide.aiDraft = 1; fillCanvas(); ensureDeck(true); updateReadiness(); triggerAutoSave();
+}
+async function runStudy() {
+  if (!val('projName') || val('projIdea').length < 40) return toast(tr('اكتب اسم المشروع واشرح الفكرة (40 حرفاً على الأقل)', 'Nom et idée détaillée requis', 'Name and a detailed idea required'), 'warning');
+  const secs = AI_SECTIONS(), done = [], failed = [];
+  const button = document.querySelector('#fx7 [data-act="study"]'); button.disabled = true;
+  for (let i = 0; i < secs.length; i++) {
+    autoLog = '⏳ ' + (i + 1) + '/' + secs.length + ' — ' + secs[i][1]; if ($('fx-log')) $('fx-log').textContent = autoLog;
+    const res = await callAI(promptFor(secs[i]));
+    try {
+      if (res.startsWith('❌')) throw new Error(res.replace('❌ ', ''));
+      applyStudy(secs[i][0], parseJson(res)); done.push(secs[i][1]);
+    } catch (e) { failed.push(secs[i][1] + ': ' + e.message); if (!done.length) break; }
+  }
+  if (done.length) finishStudy();
+  autoLog = (done.length ? '✅ ' + done.join(' • ') : '') + (failed.length ? '\n❌ ' + failed.join('\n❌ ') : '');
+  render('fx7');
+}
+function renderAuto() {
+  const inp = (id_, label, type, v) => '<div style="margin-bottom:10px"><label>' + label + '</label>' + (type === 'area'
+    ? '<textarea rows="7" data-base="' + id_ + '">' + esc(v) + '</textarea>' : '<input type="' + type + '" data-base="' + id_ + '" value="' + esc(v) + '">') + '</div>';
+  const C = completeness(), total = Math.round(C.reduce((s, x) => s + x.pct, 0) / C.length);
+  return card('✨ ' + tr('اشرح فكرتك والمنصة تُعدّ الدراسة', 'Décrivez votre idée, la plateforme prépare l’étude', 'Describe your idea, get the study'),
+    inp('projName', tr('اسم المشروع *', 'Nom du projet *', 'Project name *'), 'text', val('projName')) +
+    inp('projIdea', tr('شرح الفكرة * (المشكلة، الحل، الزبائن، طريقة الربح)', 'Idée * (problème, solution, clients, revenus)', 'Idea * (problem, solution, customers, revenue)'), 'area', val('projIdea')) +
+    '<div class="grid">' + inp('where', tr('أين سينجز المشروع؟', 'Lieu', 'Location'), 'text', G('where')) + inp('projCapital', tr('رأس المال المتوفر (دج)', 'Apport disponible (DA)', 'Available capital (DZD)'), 'number', val('projCapital')) +
+    inp('team', tr('الفريق ومهارات كل عضو', 'Équipe et compétences', 'Team and skills'), 'text', F.idea.team || '') + inp('projPrice', tr('سعر البيع إن كنت تعرفه', 'Prix de vente (facultatif)', 'Selling price (optional)'), 'number', val('projPrice')) + '</div>' +
+    '<div class="toolbar">' + btn('study', '🚀 ' + tr('أنجز الدراسة الكاملة', 'Lancer l’étude complète', 'Run the full study'), 'btn-ai') + '</div>' +
+    '<div class="result" id="fx-log" style="white-space:pre-wrap;display:' + (autoLog ? 'block' : 'none') + '">' + esc(autoLog) + '</div>' +
+    note(tr('تُملأ الخانات الفارغة فقط. الأرقام والنصوص المقترحة فرضيات: راجعها وتأكد منها ميدانياً قبل تقديمها للجنة.', 'Seuls les champs vides sont remplis. Ce sont des hypothèses à vérifier sur le terrain.', 'Only empty fields are filled. Treat them as assumptions to verify.'))) +
+    card(tr('ملفك الآن: ', 'Votre dossier : ', 'Your file: ') + total + '%', '<div class="toolbar">' + [['step:check', '✅ ' + tr('ما ينقص', 'Manquants', 'Missing')], ['go:fx4', '⚖️ ' + tr('القوائم المالية', 'États financiers', 'Statements')], ['view:memoir', '👁 ' + tr('المذكرة', 'Mémoire', 'Thesis')], ['pdf:memoir', '📄 PDF'], ['word:memoir', '📝 Word'], ['ppt', '🎤 Pitch Deck PPT']]
+      .map(x => btn(x[0] === 'step:check' ? 'goguide' : x[0], x[1], 'btn-success')).join('') + '</div><div id="fx-preview7" style="display:none;overflow-x:auto"></div>') +
+    card('🔁 ' + tr('إذا لم يعمل الذكاء الاصطناعي', 'Si l’IA ne répond pas', 'If the AI is unavailable'),
+      note(tr('انسخ الطلب، ألصقه في أي مساعد ذكي، ثم ألصق الرد هنا.', 'Copiez la demande dans un assistant IA, puis collez la réponse ici.', 'Copy the prompt into any AI assistant, then paste the answer here.')) +
+      '<div class="toolbar">' + btn('copyprompt', '📋 ' + tr('نسخ الطلب', 'Copier la demande', 'Copy prompt')) + '</div><textarea rows="4" id="fx-paste"></textarea><div class="toolbar">' + btn('paste', '⬇️ ' + tr('تعبئة المنصة من الرد', 'Remplir la plateforme', 'Fill the platform'), 'btn-success') + '</div>');
+}
+function autoEdit(e) {
+  const k = (e.target.dataset || {}).base;
+  if (!k) return e.target.id === 'fx-paste';
+  if (k === 'where') F.guide.where = e.target.value; else if (k === 'team') F.idea.team = e.target.value; else $(k).value = e.target.value;
+  triggerAutoSave(); return true;
+}
+function autoClick(act) {
+  if (act === 'study') runStudy();
+  if (act === 'goguide') { step = 'check'; showTab('fx0'); }
+  if (act === 'copyprompt') navigator.clipboard.writeText(fullPrompt()).then(() => toast(tr('تم النسخ', 'Copié', 'Copied'), 'success'), () => { $('fx-paste').value = fullPrompt(); $('fx-paste').select(); });
+  if (act === 'paste') {
+    try {
+      const j = parseJson($('fx-paste').value); let n = 0;
+      AI_SECTIONS().forEach(sec => { if (j[sec[0]]) n += applyStudy(sec[0], j[sec[0]]); });
+      if (!n) throw new Error(tr('لم يُملأ شيء', 'Rien à remplir', 'Nothing to fill'));
+      finishStudy(); autoLog = '✅ ' + tr('عدد العناصر المعبأة: ', 'Éléments remplis : ', 'Items filled: ') + n; render('fx7');
+    } catch (e) { toast(esc(e.message), 'error', 6000); }
+  }
+}
+
+/* ───────── بناء التبويبات ───────── */
+const TABS = [
+  ['fx7', '✨', () => tr('الدراسة التلقائية', 'Étude automatique', 'Auto study'), renderAuto],
+  ['fx0', '📘', () => tr('دليل 1275', 'Guide 1275', 'Guide 1275'), renderGuide],
+  ['fx1', '💡', () => tr('الفكرة والقابلية', 'Idée', 'Idea'), renderIdea],
+  ['fx2', '🧭', () => tr('النموذج وLean', 'Modèle & Lean', 'Model & Lean'), renderModel],
+  ['fx3', '🔎', () => tr('دراسة السوق', 'Marché', 'Market study'), renderMarketStudy],
+  ['fx4', '⚖️', () => tr('Bilan وTCR', 'Bilan & TCR', 'Statements'), renderFin],
+  ['fx5', '🎓', () => tr('المذكرة والتصدير', 'Mémoire & export', 'Thesis & export'), renderDocs],
+  ['fx6', '👨‍🏫', () => tr('الخبير', 'Expert', 'Expert'), renderExpert]
+];
+function render(id) { const t_ = TABS.find(x => x[0] === id), el = $(id); if (t_ && el) el.innerHTML = t_[3](); }
+function labels() {
+  TABS.forEach(x => {
+    const b = document.querySelector('.tab-btn[data-tab="' + x[0] + '"]'); if (b) b.textContent = x[1] + ' ' + x[2]();
+    const g = document.querySelector('[data-fxgrid="' + x[0] + '"] .lb'); if (g) g.textContent = x[2]();
+  });
+}
+function renderAll() { const a = document.querySelector('.tab-content.active'); TABS.forEach(x => { const el = $(x[0]); if (el) el.innerHTML = ''; }); if (a) render(a.id); labels(); }
+
+const nav = document.querySelector('nav.tabs'), container = document.querySelector('.container');
+TABS.forEach(x => {
+  const b = document.createElement('button'); b.className = 'tab-btn'; b.dataset.tab = x[0];
+  b.addEventListener('click', () => showTab(x[0])); nav.appendChild(b);
+  const s = document.createElement('section'); s.className = 'tab-content'; s.id = x[0]; container.appendChild(s);
+});
+/* ───────── تنسيق التبويبات في مجموعات ───────── */
+const GROUPS = () => [
+  [tr('🚀 البداية', '🚀 Démarrer', '🚀 Start'), ['fx7', 'tab1', 'fx1']],
+  [tr('📘 الدليل 1275', '📘 Guide 1275', '📘 Guide'), ['fx0', 'fx2', 'tab5', 'tab13']],
+  [tr('📊 السوق', '📊 Marché', '📊 Market'), ['fx3', 'tab4', 'tab9', 'tab14']],
+  [tr('💰 المالية', '💰 Finances', '💰 Finance'), ['tab2', 'tab8', 'tab10', 'fx4', 'tab3', 'tab12']],
+  [tr('📤 المخرجات', '📤 Livrables', '📤 Outputs'), ['fx5', 'tab15']],
+  [tr('🤝 المساعدة', '🤝 Aide', '🤝 Help'), ['tab6', 'tab11', 'fx6']]
+];
+const groupBar = document.createElement('div');
+groupBar.id = 'fx-groups';
+groupBar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px;background:var(--c);border-bottom:1px solid var(--b)';
+function layoutNav(activeId) {
+  const active = activeId || (document.querySelector('.tab-content.active') || {}).id || 'fx7';
+  const groups = GROUPS(), current = Math.max(0, groups.findIndex(g => g[1].includes(active)));
+  groupBar.innerHTML = groups.map((g, i) => '<button type="button" class="btn ' + (i === current ? 'btn-ai' : 'btn-primary') + '" data-group="' + i + '">' + g[0] + '</button>').join('');
+  groups.forEach((g, i) => g[1].forEach(id => {
+    const b = nav.querySelector('.tab-btn[data-tab="' + id + '"]'); if (!b) return;
+    b.textContent = b.textContent.replace(/^\s*\d+\.\s*/, '');
+    b.style.display = i === current ? '' : 'none';
+    nav.appendChild(b);
+  }));
+}
+groupBar.addEventListener('click', e => { const b = e.target.closest('[data-group]'); if (b) showTab(GROUPS()[b.dataset.group][1][0]); });
+nav.parentNode.insertBefore(groupBar, nav);
+const _show = window.showTab;
+window.showTab = function (id) { if (id === 'tab15') ensureDeck(false); render(id); _show(id); layoutNav(id); };
+const _lang = window.applyLang;
+window.applyLang = function (l) { _lang(l); renderAll(); layoutNav(); };
+
+/* ───────── الأحداث ───────── */
+function onEdit(e) {
+  if (autoEdit(e) || guideEdit(e)) return;
+  const el = e.target;
+  if (el.dataset && el.dataset.swot) {
+    $(el.dataset.swot).innerHTML = el.value.split('\n').filter(x => x.trim()).map(x => '<li>' + esc(x.trim()) + '</li>').join('');
+    if (el.value.trim()) $('swotResult').style.display = 'block';
+    updateReadiness(); triggerAutoSave(); return;
+  }
+  if (!el.dataset || !el.dataset.fx) return;
+  const [g, k] = el.dataset.fx.split('.'); F[g][k] = el.value; triggerAutoSave();
+  if (g === 'market' && $('fx-sizing')) $('fx-sizing').innerHTML = sizingHtml();
+  if (k.indexOf('s_') === 0 && $('fx-score')) $('fx-score').innerHTML = verdict(feasibility());
+  if (g === 'fin' && $('fx-fin')) $('fx-fin').innerHTML = finOutput();
+  if (e.type === 'change' && ['cust', 'recur', 'two'].includes(k)) render('fx2');
+  if (g === 'guide' && k.indexOf('unc_') === 0 && $('fx-inno')) $('fx-inno').textContent = innovationType() || '—';
+}
+container.addEventListener('input', onEdit);
+container.addEventListener('change', onEdit);
+container.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const [act, kind] = b.dataset.act.split(':');
+  guideClick(act, kind);
+  autoClick(act);
+  if (act === 'fill') { fillCanvas(); render('fx2'); triggerAutoSave(); }
+  if (act === 'goBMC') showTab('tab5');
+  if (act === 'aiIdea') {
+    if (!val('projIdea')) return toast(tr('اكتبي الفكرة أولاً في «معلومات»', 'Saisissez d’abord l’idée', 'Enter the idea first'), 'warning');
+    const res = await ask('حلل قابلية هذه الفكرة في السوق الجزائري: نقاط القوة، المخاطر، والاختبارات المقترحة قبل الإطلاق. الفكرة: ' + val('projIdea') + '. المشكلة: ' + (F.idea.problem || '') + '. اللغة: ' + L, 'fx-ai-idea', b);
+    if (!res.startsWith('❌')) { F.idea.ai = res; triggerAutoSave(); }
+  }
+  if (act === 'view') {
+    const p = document.querySelector('.tab-content.active [id^="fx-preview"]'); p.style.display = 'block';
+    p.innerHTML = docSections(kind).map(sectionHtml).join('<hr>'); p.scrollIntoView({ behavior: 'smooth' });
+  }
+  if (act === 'pdf') toPDF(kind);
+  if (act === 'word') toWord(kind);
+  if (act === 'xlsx') toExcel();
+  if (act === 'deck') { ensureDeck(true); triggerAutoSave(); showTab('tab15'); }
+  if (act === 'ppt') { ensureDeck(false); exportPitchToPPTX(); }
+  if (act === 'ask') {
+    if (!F.expert.q) return toast(tr('اكتبي سؤالك', 'Écrivez votre question', 'Type your question'), 'warning');
+    ask('أنت ' + $('fx6').querySelector('[data-fx="expert.role"] option:checked').textContent + ' في الجزائر. المشروع:\n' + summary() + '\nالسؤال: ' + F.expert.q + '\nاللغة: ' + L, 'fx-ai-expert', b);
+  }
+  if (act === 'copy') navigator.clipboard.writeText(summary() + '\n\n' + (F.expert.q || '')).then(() => toast(tr('تم النسخ', 'Copié', 'Copied'), 'success'), () => toast(tr('تعذر النسخ', 'Copie impossible', 'Copy failed'), 'error'));
+});
+
+/* ───────── أيقونات الصفحة الرئيسية على الهاتف ───────── */
+window.addEventListener('load', () => {
+  const grid = $('new-main-grid'); if (!grid) return;
+  TABS.forEach(x => {
+    const d = document.createElement('div'); d.className = 'grid-item'; d.dataset.fxgrid = x[0];
+    d.innerHTML = '<span class="ic">' + x[1] + '</span><span class="lb">' + x[2]() + '</span>';
+    if (x[0] === 'fx7') d.style.order = -1;
+    d.addEventListener('click', () => window.openTabFromNewUI(x[0])); grid.appendChild(d);
+  });
+});
+
+labels();
+window.showTab('fx7');
+window.FSX = { applyStudy,  model, docSections, buildDeck, annexes, monthly, completeness, state: () => F };
+})();
+</script>
 </body>
 </html>
