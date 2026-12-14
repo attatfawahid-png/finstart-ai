@@ -4229,9 +4229,16 @@ function drawDeck(pptx, specs, D) {
       y += 0.08;
     });
   }
+  const R = D.lang === 'ar';
+  function mirror(s) {
+    const aT = s.addText.bind(s), aS = s.addShape.bind(s), aI = s.addImage.bind(s), mx = o => Object.assign({}, o, { x: 10 - o.x - o.w });
+    s.addText = (t, o) => { o = mx(o); const str = typeof t === 'string' ? t : JSON.stringify(t); if (o.align !== 'center') o.align = 'right'; if (o.rtlMode === undefined) o.rtlMode = hasAr(str); return aT(t, o); };
+    s.addShape = (t, o) => aS(t, mx(o));
+    s.addImage = o => aI(mx(o));
+  }
   let n = 0;
   specs.forEach(sp => {
-    const s = pptx.addSlide(); n++;
+    const s = pptx.addSlide(); n++; if (R) mirror(s);
     if (sp.kind === 'cover') {
       backdrop(s, true);
       s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 0.35, h: 5.625, fill: { color: NAVY }, line: { color: NAVY, width: 0 } });
@@ -4454,7 +4461,7 @@ function dividerHtml(h, img) {
   const i = h.indexOf(':'), a = (i > 0 ? h.slice(0, i) : h).trim(), b = (i > 0 ? h.slice(i + 1) : '').trim(), len = (b || a).length, fs = len > 40 ? 20 : len > 28 ? 24 : 30, rtl = dirNow() === 'rtl';
   return '<div style="width:794px;height:1123px;position:relative;direction:' + dirNow() + ';font-family:Arial,Tahoma,sans-serif;background:#fff"><img src="' + (img || GIMG.frame) + '" style="position:absolute;left:0;top:0;width:794px;height:1123px">' +
     '<div style="position:absolute;left:70px;right:70px;top:' + (img ? 238 : 400) + 'px;padding:12px 20px;background:rgba(255,255,255,.9);border-radius:12px;border-' + (rtl ? 'right' : 'left') + ':7px solid #e4002b"><div style="font-size:22px;color:#111">' + esc(a) + '</div>' + (b ? '<div style="font-size:' + fs + 'px;font-weight:bold;color:#e4002b;margin-top:6px;line-height:1.25">' + esc(b) + '</div>' : '') + '</div>' +
-    (img ? '' : '<div style="position:absolute;right:90px;top:340px;width:110px;height:110px;background:#e4002b"></div><div style="position:absolute;left:150px;top:640px;width:110px;height:110px;background:#e4002b"></div>') + '</div>';
+    (img ? '' : '<div style="position:absolute;right:90px;top:640px;width:110px;height:110px;background:#e4002b"></div><div style="position:absolute;left:150px;top:790px;width:110px;height:110px;background:#e4002b"></div>') + '</div>';
 }
 function gardeInner(D, logoSrc) {
   const l = D.lang, T = (e, f, a) => TL(l, e, f, a), rtl = l === 'ar';
@@ -4520,7 +4527,7 @@ async function guideWord() {
   try {
     const P = await guideParts(), rows = tocItems(P), br = '<br clear="all" style="page-break-before:always">', imgs = [];
     const addImg = du => { const m = /^data:(image\/\w+);base64,(.*)$/.exec(du); if (!m) return ''; const loc = 'file:///C:/fs/img' + (imgs.length + 1) + '.' + (m[1] === 'image/png' ? 'png' : 'jpg'); imgs.push({ loc, type: m[1], data: m[2] }); return loc; };
-    const pageImg = loc => '<p style="text-align:center;margin:0"><img src="' + loc + '" width="680" height="962" style="width:17.8cm;height:25.2cm"></p>';
+    const pageImg = loc => '<p style="text-align:center;margin:0"><img src="' + loc + '" width="640" height="905" style="width:16.8cm;height:23.8cm"></p>';
     const css = GCSS.replace(/\.gd /g, '').replace(/\.gd/g, 'body') + '@page Section1{size:21cm 29.7cm;margin:1.4cm}div.Section1{page:Section1}';
     const head = '<p style="font-size:9pt;color:#555;border-bottom:2px solid #0a8f5b">' + FR_HEAD + '</p>';
     const coverLoc = addImg((await snap(coverHtml(P.me), 794, 1.1)).toDataURL('image/jpeg', .85));
