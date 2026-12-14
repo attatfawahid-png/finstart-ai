@@ -3745,20 +3745,28 @@ function guideClick(act, arg) {
 /* ═════════════ الدراسة التلقائية: من شرح الفكرة إلى ملف كامل ═════════════ */
 let autoLog = '';
 const AI_SECTIONS = () => [
-  ['idea', tr('الفكرة والابتكار', 'Idée et innovation', 'Idea and innovation'),
-    '{"projSector":"","projTarget":"","problem":"","solution":"","innovation":"","origin":"","how":"","where":"","values":{"v_new|v_perf|v_flex|v_task|v_design|v_cost|v_risk|v_access|v_easy":"شرح قصير (اختر 3 مناسبة فقط)"},"domains":{"d_proc|d_func|d_cust|d_offer|d_model":"شرح قصير (المناسبة فقط)"},"unc_market":"low|high","unc_tech":"low|high","obj_s":"","obj_m":"","obj_l":"","share":0,"growth":""}'],
+  ['idea', tr('الفكرة والمشكلة والحل', 'Idée, problème et solution', 'Idea, problem and solution'),
+    '{"projSector":"مجال النشاط بدقة","projTarget":"الفئة المستهدفة بدقة","tagline":"شعار قصير جذاب (أقل من 10 كلمات)","problem":"فقرة مقنعة 90-120 كلمة تصف المشكلة وأسبابها وآثارها على الفئة المستهدفة وكلفتها (وقتاً ومالاً وجودة)","solution":"فقرة مقنعة 90-120 كلمة تشرح الحل المقترح ومكوناته وكيف يعمل وكيف يحل المشكلة المذكورة تحديداً","innovation":"فقرة 70-100 كلمة تبين ما الجديد فعلاً في المشروع مقارنة بالبدائل الموجودة في السوق الجزائري ولماذا يصعب تقليده","origin":"فقرة 60-90 كلمة عن كيف نشأت الفكرة وتطورت (ملاحظة ميدانية، تخصص الطلبة، حاجة لاحظوها)","how":"فقرة 60-90 كلمة عن كيف سيتم تنفيذ المشروع عملياً خطوة بخطوة"}'],
+  ['idea2', tr('القيم والأهداف', 'Valeurs et objectifs', 'Values and objectives'),
+    '{"values":{"v_new|v_perf|v_flex|v_task|v_design|v_cost|v_risk|v_access|v_easy":"جملتان إلى ثلاث تشرحان كيف يحقق المشروع هذه القيمة (اختر 4 قيم مناسبة فقط)"},"domains":{"d_proc|d_func|d_cust|d_offer|d_model":"جملتان إلى ثلاث تشرحان وجه الابتكار (المناسب فقط)"},"unc_market":"low|high","unc_tech":"low|high","obj_s":"فقرة 50-80 كلمة: أهداف المدى القصير (سنة) قابلة للقياس","obj_m":"فقرة 50-80 كلمة: أهداف المدى المتوسط (2-3 سنوات)","obj_l":"فقرة 50-80 كلمة: أهداف المدى الطويل (5 سنوات)","share":0,"growth":"فقرة 70-100 كلمة تبين لماذا يمكن للمشروع أن ينمو بسرعة ويتوسع"}'],
   ['market', tr('السوق والمنافسة', 'Marché et concurrence', 'Market'),
-    '{"segment":"","potential":"","why":"","contracts":"","persona":"","demand":"","supply":"","product":"","price":"","place":"","promo":"","mkt":"","population":0,"spend":0,"freq":1,"samPct":0,"somPct":0,"competitors":[{"n":"","t":"مباشر أو غير مباشر","f":"","w":""}],"swotS":[""],"swotW":[""],"swotO":[""],"swotT":[""],"pestel":{"p":"","ec":"","s":"","t":"","en":"","l":""}}'],
-  ['ops', tr('الإنتاج ونموذج العمل', 'Production et modèle', 'Operations and model'),
-    '{"production":["مرحلة"],"buy":"","suppliers":"أنواع الموردين","terms":"","organisation":"","subcontract":"","partners":"","prototype":"ما يجب أن يتضمنه النموذج الأولي","proto_steps":"","bmc1":"شركاء","bmc2":"أنشطة","bmc3":"القيمة","bmc4":"العملاء","bmc5":"القنوات","bmc6":"العلاقات","bmc7":"الموارد","bmc8":"الإيرادات","bmc9":"التكاليف","lean":{"metrics":"","advantage":"","uvp":""},"tasks":[{"n":"","s":1,"d":1,"r":""}]}'],
+    '{"segment":"فقرة 70-100 كلمة تحدد الشريحة المستهدفة بدقة (من هم، أين، كم عددهم تقريباً)","potential":"فقرة 70-100 كلمة عن السوق المحتمل: من يشتري ولماذا وأين","why":"فقرة 60-90 كلمة تعلل اختيار هذه الشريحة تحديداً","contracts":"فقرة 50-80 كلمة عن إمكانية إبرام عقود شراء مع زبائن مهمين (مؤسسات، جامعات، هيئات) وكيف","persona":"وصف الزبون النموذجي 50-80 كلمة","demand":"تحليل الطلب 70-100 كلمة (من يطلب، متى، لماذا)","supply":"تحليل العرض الحالي والمنافسين 70-100 كلمة","population":0,"spend":0,"freq":1,"samPct":0,"somPct":0,"competitors":[{"n":"اسم منافس حقيقي معروف في الجزائر أو عالمياً (لا تخترع أسماء)","t":"مباشر أو غير مباشر","f":"نقاط قوته في جملة كاملة","w":"نقاط ضعفه في جملة كاملة"}]}'],
+  ['market2', tr('التسويق وSWOT وPESTEL', 'Marketing, SWOT, PESTEL', 'Marketing, SWOT, PESTEL'),
+    '{"product":"فقرة 50-80 كلمة عن المنتج/الخدمة (4P)","price":"فقرة 50-80 كلمة عن سياسة التسعير ومبرراتها","place":"فقرة 50-80 كلمة عن التوزيع وقنوات البيع","promo":"فقرة 50-80 كلمة عن الترويج والتواصل","mkt":"فقرة 80-110 كلمة عن الاستراتيجية التسويقية الكاملة بحسب إمكانيات الطلبة المالية","swotS":["نقطة قوة بجملة كاملة مفصلة","...4 إلى 5 نقاط"],"swotW":["4 نقاط ضعف بجمل كاملة"],"swotO":["4 إلى 5 فرص بجمل كاملة"],"swotT":["4 تهديدات بجمل كاملة"],"pestel":{"p":"جملتان إلى ثلاث","ec":"جملتان إلى ثلاث","s":"جملتان إلى ثلاث","t":"جملتان إلى ثلاث","en":"جملتان إلى ثلاث","l":"جملتان إلى ثلاث"}}'],
+  ['ops', tr('الإنتاج والتنظيم', 'Production et organisation', 'Production and organisation'),
+    '{"production":["مرحلة 1 بجملة كاملة تشرح النشاط","...5 إلى 7 مراحل مرتبة منطقياً"],"buy":"فقرة 50-80 كلمة عن سياسة الشراء","suppliers":"فقرة 40-70 كلمة عن أنواع الموردين (دون اختراع أسماء شركات)","terms":"فقرة 40-70 كلمة عن سياسة الدفع وآجال الاستلام","organisation":"فقرة 60-90 كلمة عن اليد العاملة ونوعها ومكانها وتنظيم العمل","subcontract":"فقرة 40-60 كلمة عن المناولة","partners":"فقرة 60-90 كلمة عن الشركاء (حاضنة الجامعة، مخابر، بنوك، موردون...)","prototype":"فقرة 70-100 كلمة تصف النموذج الأولي ومكوناته ووظائفه","proto_steps":"فقرة 70-100 كلمة تصف مراحل إنجاز النموذج الأولي"}'],
+  ['ops2', tr('نموذج العمل والرزنامة', 'Modèle d’affaires et calendrier', 'Business model and schedule'),
+    '{"bmc1":"3-4 نقاط مفصلة في أسطر (شركاء)","bmc2":"3-4 نقاط مفصلة (أنشطة)","bmc3":"3-4 نقاط مفصلة (القيمة المقترحة)","bmc4":"3-4 نقاط مفصلة (شرائح العملاء)","bmc5":"3-4 نقاط مفصلة (القنوات)","bmc6":"3-4 نقاط مفصلة (علاقات العملاء)","bmc7":"3-4 نقاط مفصلة (الموارد)","bmc8":"3-4 نقاط مفصلة (مصادر الإيراد)","bmc9":"3-4 نقاط مفصلة (هيكل التكاليف)","lean":{"metrics":"المؤشرات الرئيسية بجملتين","advantage":"الميزة غير القابلة للتقليد بجملتين","uvp":"القيمة الفريدة بجملة"},"tasks":[{"n":"مهمة","s":1,"d":2,"r":"النتيجة المنتظرة بجملة"}]}'],
   ['money', tr('الفرضيات المالية', 'Hypothèses financières', 'Financial assumptions'),
-    '{"projPrice":0,"projUnits":0,"invest":[{"name":"","cost":0,"qty":1,"dep":5}],"bom":[{"name":"تكلفة متغيرة للوحدة الواحدة","cost":0,"qty":1}],"fixed":[{"name":"مصروف شهري غير الأجور","cost":0}],"staff":[{"role":"","count":1,"salary":0}],"funding":""}']
+    '{"projPrice":0,"projUnits":0,"invest":[{"name":"","cost":0,"qty":1,"dep":5}],"bom":[{"name":"تكلفة متغيرة للوحدة الواحدة","cost":0,"qty":1}],"fixed":[{"name":"مصروف شهري غير الأجور","cost":0}],"staff":[{"role":"","count":1,"salary":0}],"funding":"فقرة 60-90 كلمة عن مصادر التمويل (رأس مال الطلبة، قرض، دعم الحاضنة...) وكيفية استعمالها"}']
 ];
 function baseInfo() {
-  return ['اسم المشروع: ' + val('projName'), 'شرح الفكرة: ' + val('projIdea'), 'نوع المشروع: ' + val('projType'), 'مكان الإنجاز: ' + G('where'), 'رأس المال المتوفر (دج): ' + val('projCapital'), 'الفريق: ' + (F.idea.team || ''), 'سعر البيع المقترح من الطالب: ' + val('projPrice')].join('\n');
+  const sp = (a, b) => (b ? a + ': ' + b : '');
+  return ['اسم المشروع: ' + val('projName'), 'شرح الفكرة: ' + val('projIdea'), 'نوع المشروع: ' + val('projType'), 'مكان الإنجاز: ' + G('where'), 'رأس المال المتوفر (دج): ' + val('projCapital'), 'الفريق: ' + (F.idea.team || ''), 'سعر البيع المقترح من الطالب: ' + val('projPrice'),
+    sp('القطاع', val('projSector')), sp('الفئة المستهدفة', val('projTarget')), sp('المشكلة (مولّدة سابقاً، التزم بها)', F.idea.problem), sp('الحل (مولّد سابقاً، التزم به)', F.idea.solution), sp('الشريحة المستهدفة (مولّدة سابقاً)', F.market.segment), sp('وصف النموذج الأولي', F.memoir.prototype)].filter(Boolean).join('\n');
 }
-const RULES = () => 'أنت خبير مؤسسات ناشئة في الجزائر تساعد طالباً على إعداد ملف القرار 1275. اكتب النصوص بـ' + (L === 'fr' ? 'الفرنسية' : L === 'en' ? 'الإنجليزية' : 'العربية') +
-  '. الأرقام بالدينار الجزائري وتكون فرضيات واقعية ومتحفظة، والأجور شهرية. لا تختلق نتائج استبيانات أو مصادر أو أسماء أشخاص أو حصصاً سوقية. أجب بـ JSON صالح فقط دون أي شرح، بنفس مفاتيح القالب.';
+const RULES = () => 'أنت مستشار خبير في المؤسسات الناشئة والحاضنات الجامعية الجزائرية، تعدّ مع طالب ملف مشروع «شهادة جامعية – مؤسسة ناشئة» وفق القرار الوزاري 1275، وسيقيّمه أعضاء لجنة الحاضنة. اكتب النصوص بـ' + (L === 'fr' ? 'الفرنسية' : L === 'en' ? 'الإنجليزية' : 'العربية') +
+  ' الفصحى الرسمية السليمة بلا أخطاء لغوية أو إملائية. قواعد صارمة: (1) كل حقل نصي يجب أن يكون فقرة كاملة بعدد الكلمات المطلوب في القالب، وليس جملة أو جملتين. (2) الأسلوب مقنع ومهني: حجة واضحة، تفاصيل ملموسة خاصة بهذا المشروع، منطق متسلسل، لا عبارات عامة ولا حشو. (3) التزم بفكرة الطالب ومعطياته ولا تغيّرها، وحافظ على الاتساق بين الحقول. (4) لا تختلق إحصاءات أو مصادر أو أسماء أشخاص أو شركات أو نتائج استبيانات؛ إن احتجت رقماً فاذكره كفرضية صريحة مثل «تقديرياً» أو «نفترض». (5) الأرقام المالية بالدينار الجزائري، واقعية ومتحفظة ومتسقة: سعر البيع أعلى من تكلفة الوحدة بهامش مقبول، الأجور الشهرية واقعية (الحد الأدنى للأجر في الجزائر 20000 دج) وتشمل أجر الطلبة المؤسسين، والاستثمارات تغطي ما يحتاجه المشروع فعلاً. (6) أجب بـ JSON صالح فقط دون أي شرح أو علامات ```، بنفس مفاتيح القالب، واستبدل نصوص الوصف داخل القالب بمحتوى حقيقي (لا تنسخ التعليمات).';
 const promptFor = sec => RULES() + '\n\nمعلومات المشروع:\n' + baseInfo() + '\n\nالقالب:\n' + sec[2];
 const fullPrompt = () => RULES() + '\n\nمعلومات المشروع:\n' + baseInfo() + '\n\nأرجع كائناً واحداً بهذه المفاتيح: ' + AI_SECTIONS().map(s => '"' + s[0] + '": ' + s[2]).join(' , ');
 function parseJson(text) {
@@ -3773,21 +3781,21 @@ function applyStudy(sec, j) {
   const set = (path, v) => { const [g, k] = path.split('.'); if (!s(F[g][k]) && s(v) && s(v) !== '0') { F[g][k] = s(v); n++; } };
   const id = (i, v) => { const el = $(i); if (el && !el.value.trim() && s(v) && s(v) !== '0') { el.value = s(v); n++; } };
   const arr = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
-  if (sec === 'idea') {
-    id('projSector', j.projSector); id('projTarget', j.projTarget);
+  if (sec === 'idea' || sec === 'idea2') {
+    id('projSector', j.projSector); id('projTarget', j.projTarget); set('memoir.dk_tag', j.tagline);
     ['problem', 'solution', 'innovation'].forEach(k => set('idea.' + k, j[k]));
     ['origin', 'how', 'where', 'obj_s', 'obj_m', 'obj_l', 'share', 'growth'].forEach(k => set('guide.' + k, j[k]));
     ['unc_market', 'unc_tech'].forEach(k => { if (['low', 'high'].includes(j[k])) set('guide.' + k, j[k]); });
     [[VALUES(), j.values], [DOMAINS(), j.domains]].forEach(([list, got]) => list.forEach(x => { if (got && s(got[x[0]])) { F.guide[x[0]] = 1; set('guide.' + x[0] + '_t', got[x[0]]); } }));
   }
-  if (sec === 'market') {
+  if (sec === 'market' || sec === 'market2') {
     ['segment', 'persona', 'demand', 'supply', 'product', 'price', 'place', 'promo', 'population', 'spend', 'freq', 'samPct', 'somPct'].forEach(k => set('market.' + k, j[k]));
     ['potential', 'why', 'contracts', 'mkt'].forEach(k => set('guide.' + k, j[k]));
     if (!comps().some(c => c.n) && arr(j.competitors).length) { F.guide.comps = arr(j.competitors).map(c => ({ n: s(c.n), t: s(c.t), p: '', f: s(c.f), w: s(c.w) })); n++; }
     SW().forEach(x => { const el = $(x[0]), items = [].concat(j[x[0]] || []).map(s).filter(Boolean); if (el && !el.textContent.trim() && items.length) { el.innerHTML = items.map(i => '<li>' + esc(i) + '</li>').join(''); $('swotResult').style.display = 'block'; n++; } });
     PESTEL().forEach(x => set('pestel.' + x[0], (j.pestel || {})[x[0]]));
   }
-  if (sec === 'ops') {
+  if (sec === 'ops' || sec === 'ops2') {
     set('memoir.production', j.production); set('memoir.organisation', j.organisation); set('memoir.prototype', j.prototype);
     ['buy', 'suppliers', 'terms', 'subcontract', 'partners', 'proto_steps'].forEach(k => set('guide.' + k, j[k]));
     [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(i => id('bmc' + i, j['bmc' + i]));
@@ -3817,13 +3825,17 @@ const BASE = () => [
   ['projCapital', tr('رأس المال المتوفر (دج) — اكتب 0 إن لم يوجد', 'Apport disponible (DA), 0 si aucun', 'Available capital (DZD), 0 if none'), 'number', 1],
   ['s1n', tr('اسم ولقب الطالب', 'Nom de l’étudiant', 'Student name'), 'text', 1],
   ['team', tr('مهارات الفريق (من يعرف ماذا)', 'Compétences de l’équipe', 'Team skills'), 'text', 1],
+  ['e0s', tr('تخصص المشرف (اختياري)', 'Spécialité de l’encadrant (facultatif)', 'Supervisor speciality (optional)'), 'text', 0],
+  ['faculty', tr('الكلية / المعهد (اختياري)', 'Faculté / Institut (facultatif)', 'Faculty (optional)'), 'text', 0],
+  ['dept', tr('القسم / التخصص (اختياري)', 'Département / spécialité (facultatif)', 'Department (optional)'), 'text', 0],
+  ['year', tr('السنة الجامعية، مثال 2025/2026 (اختياري)', 'Année universitaire (facultatif)', 'Academic year (optional)'), 'text', 0],
   ['s2n', tr('الطالب 02 (اختياري)', 'Étudiant 02 (facultatif)', 'Student 2 (optional)'), 'text', 0],
   ['s3n', tr('الطالب 03 (اختياري)', 'Étudiant 03 (facultatif)', 'Student 3 (optional)'), 'text', 0],
   ['e0n', tr('المشرف (اختياري)', 'Encadrant (facultatif)', 'Supervisor (optional)'), 'text', 0],
   ['univ', tr('الجامعة (اختياري)', 'Université (facultatif)', 'University (optional)'), 'text', 0],
   ['projPrice', tr('سعر البيع إن كنت تعرفه (اختياري)', 'Prix de vente (facultatif)', 'Selling price (optional)'), 'number', 0]
 ];
-const baseStore = k => (['where', 's1n', 's2n', 's3n', 'e0n'].includes(k) ? [F.guide, k] : k === 'team' ? [F.idea, 'team'] : k === 'univ' ? [F.memoir, 'univ'] : null);
+const baseStore = k => (['where', 's1n', 's2n', 's3n', 'e0n', 'e0s'].includes(k) ? [F.guide, k] : k === 'team' ? [F.idea, 'team'] : ['univ', 'faculty', 'dept', 'year'].includes(k) ? [F.memoir, k] : null);
 const baseGet = k => { const s = baseStore(k); return s ? String(s[0][s[1]] || '') : val(k); };
 const missingBase = () => BASE().filter(f => f[3] && (!baseGet(f[0]) || (f[0] === 'projIdea' && baseGet(f[0]).length < 40)));
 const signature = () => [val('projName'), val('projIdea'), G('where'), val('projCapital')].join('|');
@@ -3889,7 +3901,7 @@ async function runStudy() {
   try {
     for (let i = 0; i < secs.length; i++) {
       const label = '⏳ ' + (i + 1) + '/' + secs.length + ' — ' + secs[i][1]; say(label);
-      try { applyStudy(secs[i][0], await askSection(secs[i], label)); done.push(secs[i][1]); }
+      try { applyStudy(secs[i][0], await askSection(secs[i], label)); done.push(secs[i][1]); if (i < secs.length - 1) await wait(1800); }
       catch (e) { failed.push(secs[i][1] + ': ' + e.message); if (!done.length) break; }
     }
     if (done.length) finishStudy();
@@ -4084,7 +4096,11 @@ const fm = n => Math.round(n || 0).toLocaleString('fr-FR');
 
 /* ═════════ 1) محتوى الشرائح (بنفس ترتيب النموذج: 15 شريحة) ═════════ */
 const TL = (lang, en, fr, ar) => (lang === 'fr' ? fr : lang === 'ar' ? ar : en);
+const sents = t => String(t || '').replace(/\s+/g, ' ').split(/(?<=[.!?؟…])\s+/).map(x => x.trim()).filter(Boolean);
+const cut = (t, max) => { let o = ''; for (const x of sents(t)) { if (o && (o + ' ' + x).length > max) break; o = o ? o + ' ' + x : x; } return o.length > max * 1.4 ? o.slice(0, max) + '…' : o; };
+const bul = (t, max, o) => { const out = []; let n = 0; for (const x of sents(t)) { if (out.length && n + x.length > max) break; out.push(Object.assign({ t: x, bl: 1 }, o || {})); n += x.length; } return out; };
 const VAL_LBL = { v_new: ['Newness', 'Modernité', 'الحداثة'], v_perf: ['Performance', 'Performance', 'الأداء'], v_flex: ['Customisation', 'Flexibilité', 'المرونة'], v_task: ['Getting the job done', 'Accomplissement de tâches', 'إنجاز المهام'], v_design: ['Design', 'Conception', 'التصميم'], v_cost: ['Cost reduction', 'Réduction des coûts', 'تخفيض التكاليف'], v_risk: ['Risk reduction', 'Réduction des risques', 'تقليل المخاطر'], v_access: ['Accessibility', 'Accessibilité', 'سهولة الوصول'], v_easy: ['Ease of use', 'Facilité d’utilisation', 'سهولة الاستعمال'] };
+const yearNow = () => { const d = new Date(), y = d.getFullYear(); return d.getMonth() >= 8 ? y + '/' + (y + 1) : (y - 1) + '/' + y; };
 function makeSpecs(D) {
   const l = D.lang || 'en', T = (e, f, a) => TL(l, e, f, a);
   const it = (t, o) => Object.assign({ t: String(t) }, o || {});
@@ -4102,28 +4118,25 @@ function makeSpecs(D) {
   S.push({ num: '01', title: gT, blocks: [{ h: T('CONTACT INFORMATION', 'COORDONNÉES', 'معلومات الاتصال'), items: contact }] });
 
   const sum = [];
-  if (D.idea) sum.push(it(D.idea, { bl: 1 }));
-  if (D.problem) sum.push(it(D.problem, { bl: 1 }));
-  if (D.solution) sum.push(it(D.solution, { bl: 1 }));
-  if (D.impact.length) sum.push(it(D.impact.join(' '), { bl: 1 }));
+  bul(D.idea, 260).forEach(x => sum.push(x)); bul(D.problem, 300).forEach(x => sum.push(x)); bul(D.solution, 320).forEach(x => sum.push(x)); bul(D.impact.join(' '), 260).forEach(x => sum.push(x));
   S.push({ num: '02', title: T('PROJECT SUMMARY', 'RÉSUMÉ DU PROJET', 'ملخص المشروع'), blocks: [{ items: sum }] });
 
   const team = [];
   if (D.students.length) team.push({ h: T('MEMBERS', 'MEMBRES', 'الأعضاء'), items: [it(D.students.join(' & '), { c: BLUE, b: 1 })] });
   const skills = lines(D.team).concat(lines(D.roles));
-  if (skills.length) team.push({ h: T('SPECIFIC SKILLS AND ROLE WITHIN THE PROJECT.', 'COMPÉTENCES ET RÔLE DANS LE PROJET.', 'المهارات والدور داخل المشروع.'), items: skills.map(x => it(x, { c: BLUE, bl: 1, b: 1 })) });
+  if (skills.length) team.push({ h: T('SPECIFIC SKILLS AND ROLE WITHIN THE PROJECT.', 'COMPÉTENCES ET RÔLE DANS LE PROJET.', 'المهارات والدور داخل المشروع.'), items: skills.map(x => it(cut(x, 220), { c: BLUE, bl: 1, b: 1 })) });
   S.push({ num: '03', title: T('THE TEAM', 'L’ÉQUIPE', 'فريق العمل'), blocks: team });
 
-  S.push({ num: '04', title: T('TARGETED PROBLEM', 'PROBLÈME CIBLÉ', 'المشكلة المستهدفة'), blocks: [{ items: lines(D.problem).map(x => it(x, { bl: lines(D.problem).length > 1 })) }] });
-  const sol = [it(D.solution || D.idea)];
-  if (D.innovation) sol.push(it(D.innovation));
+  S.push({ num: '04', title: T('TARGETED PROBLEM', 'PROBLÈME CIBLÉ', 'المشكلة المستهدفة'), blocks: [{ items: bul(D.problem, 950) }] });
+  const sol = bul(D.solution || D.idea, 720);
+  bul(D.innovation, 380, { c: TEAL, b: 1 }).forEach(x => sol.push(x));
   S.push({ num: '05', title: T('THE PROPOSED SOLUTION', 'LA SOLUTION PROPOSÉE', 'الحل المقترح'), blocks: [{ h: T('CONCISE AND CLEAR DESCRIPTION OF THE PROPOSED SOLUTION:', 'DESCRIPTION CLAIRE ET CONCISE DE LA SOLUTION :', 'وصف موجز وواضح للحل المقترح :'), items: sol }] });
 
   const pr = [];
   if (D.link1) pr.push(it(T('Link to interface : ', 'Lien vers l’interface : ', 'رابط الواجهة : ') + D.link1, { b: 1 }));
   if (D.link2) pr.push(it(T('Link to platform : ', 'Lien vers la plateforme : ', 'رابط المنصة : ') + D.link2, { b: 1 }));
   if (D.video) pr.push(it(T('Link to Prototype video : ', 'Lien vidéo du prototype : ', 'رابط فيديو النموذج : ') + D.video, { b: 1 }));
-  lines(D.prototype).forEach(x => pr.push(it(x)));
+  bul(D.prototype, 650).forEach(x => pr.push(x));
   S.push({ kind: 'proto', num: '06', title: T('PROTOTYPE PRESENTATION (PRODUCT/SERVICE)', 'PRÉSENTATION DU PROTOTYPE (PRODUIT/SERVICE)', 'عرض النموذج الأولي (منتج/خدمة)'), blocks: [{ h: T('LINK TO YOUR PROTOTYPE/SERVICE :', 'LIEN VERS VOTRE PROTOTYPE/SERVICE :', 'رابط النموذج الأولي / الخدمة :'), items: pr }], photos: D.photos });
 
   const none = T('None', 'Aucun', 'لا يوجد');
@@ -4132,29 +4145,28 @@ function makeSpecs(D) {
     it(T('REGISTERED TRADEMARKS OR DESIGNS : ', 'MARQUES OU DESSINS ENREGISTRÉS : ', 'علامات أو رسوم مسجلة : ') + (D.mar || none), { bl: 1, b: 1 }),
     it(T('COPYRIGHTS OR LICENSES : ', 'DROITS D’AUTEUR OU LICENCES : ', 'حقوق المؤلف أو التراخيص : ') + (D.cop || none), { bl: 1, b: 1 })] }] });
 
-  const avItems = D.values.map(x => it(x, { bl: 1 }));
-  if (D.innovation) avItems.push(it(D.innovation));
-  D.domains.forEach(x => avItems.push(it(x, { bl: 1 })));
+  const avItems = D.values.map(x => it(cut(x, 230), { bl: 1 }));
+  D.domains.forEach(x => avItems.push(it(cut(x, 200), { bl: 1 })));
   S.push({ num: '08', title: T('ADDED VALUE', 'VALEUR AJOUTÉE', 'القيمة المضافة'), blocks: [{ h: T('Value for Customers :', 'Valeur pour les clients :', 'القيمة المقدّمة للزبائن :'), items: avItems }] });
 
   const ca = [];
   D.comps.forEach(c => ca.push(it(c.n + (c.t ? ' (' + c.t + ')' : '') + (c.f ? ' — ' + T('Strengths: ', 'Forces : ', 'نقاط القوة: ') + c.f : '') + (c.w ? ' — ' + T('Weaknesses: ', 'Faiblesses : ', 'نقاط الضعف: ') + c.w : ''), { bl: 1 })));
-  lines(D.supply).forEach(x => ca.push(it(x)));
-  if (D.innovation) ca.push(it(D.innovation, { c: TEAL, b: 1 }));
+  bul(D.supply, 520).forEach(x => ca.push(x));
+  if (D.innovation) ca.push(it(cut(D.innovation, 260), { c: TEAL, b: 1 }));
   S.push({ num: '09', title: T('COMPETITIVE ANALYSIS', 'ANALYSE CONCURRENTIELLE', 'تحليل المنافسة'), blocks: [{ h: T('Competitive Analysis :', 'Analyse concurrentielle :', 'تحليل المنافسة :'), items: ca }] });
 
   const tm = [];
-  if (D.segment) tm.push(it(D.segment));
-  if (D.potential) tm.push(it(D.potential));
-  if (D.why) tm.push(it(D.why));
+  if (D.segment) tm.push(it(cut(D.segment, 420), { bl: 1 }));
+  if (D.potential) tm.push(it(cut(D.potential, 380), { bl: 1 }));
+  if (D.why) tm.push(it(cut(D.why, 320), { bl: 1 }));
   if (D.tam) tm.push(it(T('Market size — ', 'Taille du marché — ', 'حجم السوق — ') + 'TAM: ' + fm(D.tam) + ' DZD | SAM: ' + fm(D.sam) + ' DZD | SOM: ' + fm(D.som) + ' DZD', { c: TEAL, b: 1 }));
   S.push({ num: '10', title: T('TARGET MARKET ANALYSIS', 'ANALYSE DU MARCHÉ CIBLE', 'تحليل السوق المستهدف'), blocks: [{ items: tm }] });
 
   S.push({ kind: 'bmc', num: '11', title: T('BUSINESS MODEL', 'MODÈLE D’AFFAIRES', 'نموذج العمل'), bmc: D.bmc });
 
   const rm = [];
-  [[T('Short term', 'Court terme', 'المدى القصير'), D.obj_s], [T('Medium term', 'Moyen terme', 'المدى المتوسط'), D.obj_m], [T('Long term', 'Long terme', 'المدى الطويل'), D.obj_l]].forEach(x => { if (x[1]) rm.push(it(x[0] + ': ' + x[1], { bl: 1 })); });
-  D.tasks.forEach(tk => rm.push(it(T('Month ', 'Mois ', 'الشهر ') + tk.s + (tk.d > 1 ? '–' + (tk.s + tk.d - 1) : '') + ' : ' + tk.n + (tk.r ? ' → ' + tk.r : ''), { bl: 1 })));
+  [[T('Short term', 'Court terme', 'المدى القصير'), D.obj_s], [T('Medium term', 'Moyen terme', 'المدى المتوسط'), D.obj_m], [T('Long term', 'Long terme', 'المدى الطويل'), D.obj_l]].forEach(x => { if (x[1]) rm.push(it(x[0] + ': ' + cut(x[1], 280), { bl: 1 })); });
+  D.tasks.forEach(tk => rm.push(it(T('Month ', 'Mois ', 'الشهر ') + tk.s + (tk.d > 1 ? '–' + (tk.s + tk.d - 1) : '') + ' : ' + tk.n + (tk.r ? ' → ' + cut(tk.r, 120) : ''), { bl: 1 })));
   S.push({ num: '12', title: T('PROJECT ROADMAP AND DEVELOPMENT STRATEGY', 'FEUILLE DE ROUTE ET STRATÉGIE DE DÉVELOPPEMENT', 'خارطة الطريق واستراتيجية التطوير'), blocks: [{ h: T('Project Roadmap and Development Strategy', 'Feuille de route et stratégie de développement', 'خارطة الطريق واستراتيجية التطوير'), items: rm }] });
   S.push({ kind: 'thanks', title: T('Thank you', 'Merci', 'شكراً لكم'), content: [D.name] });
   S.forEach(s => {
@@ -4227,10 +4239,13 @@ function drawDeck(pptx, specs, D) {
       s.addText(TL(D.lang,'Ministry of Knowledge Economy, Startups and Micro-enterprises','Ministère de l’économie de la connaissance, des startups et des micro-entreprises','وزارة اقتصاد المعرفة والمؤسسات الناشئة والمؤسسات المصغرة'), { x: 0.8, y: 0.28, w: 8.6, h: 0.25, fontSize: 9, color: MUTED, charSpacing: 1, fontFace: 'Calibri', margin: 0, isTextBox: true });
       if (D.logo) s.addImage({ data: img(D.logo), x: 8.4, y: 0.7, w: 1.0, h: 1.0, sizing: { type: 'contain', w: 1.0, h: 1.0 } });
       s.addText([TL(D.lang,'People\'s Democratic Republic of Algeria','République Algérienne Démocratique et Populaire','الجمهورية الجزائرية الديمقراطية الشعبية'), TL(D.lang,'Ministry of Higher Education and Scientific Research','Ministère de l’Enseignement Supérieur et de la Recherche Scientifique','وزارة التعليم العالي والبحث العلمي')].concat([D.univ, D.faculty, D.dept].filter(Boolean)).join('\n'), { x: 0.8, y: 0.7, w: 7, h: 1.0, fontSize: 10.5, color: TXT, fontFace: 'Calibri', margin: 0, isTextBox: true, valign: 'top' });
-      s.addText(D.name, { x: 0.8, y: 1.9, w: 8.2, h: 1.3, fontSize: D.name.length > 24 ? 32 : 40, bold: true, color: NAVY, fontFace: ff(D.name), margin: 0, isTextBox: true, valign: 'middle', align: hasAr(D.name) ? 'right' : 'left', rtlMode: hasAr(D.name) });
-      s.addShape(pptx.ShapeType.rect, { x: 0.8, y: 3.28, w: 1.4, h: 0.06, fill: { color: TEAL }, line: { color: TEAL, width: 0 } });
-      const by = []; if (D.students.length) by.push(TL(D.lang,'Presented by : ','Présenté par : ','إنجاز الطلبة : ') + D.students.join(' • ')); if (D.supervisors.length) by.push(TL(D.lang,'Supervised by : ','Encadré par : ','إشراف : ') + D.supervisors.join(' • '));
-      s.addText(by.join('\n'), { x: 0.8, y: 3.5, w: 8, h: 0.9, fontSize: 11, color: TXT, fontFace: 'Calibri', margin: 0, isTextBox: true, valign: 'top', paraSpaceAfter: 4 });
+      s.addText(D.name, { x: 0.8, y: 1.55, w: 8.4, h: 1.2, fontSize: D.name.length > 24 ? 32 : 40, bold: true, color: NAVY, fontFace: ff(D.name), margin: 0, isTextBox: true, valign: 'middle', align: hasAr(D.name) ? 'right' : 'left', rtlMode: hasAr(D.name) });
+      if (D.tag) s.addText(D.tag, { x: 0.8, y: 2.78, w: 8.4, h: 0.4, fontSize: 15, italic: true, color: TEAL, fontFace: ff(D.tag), margin: 0, isTextBox: true, valign: 'middle', align: hasAr(D.tag) ? 'right' : 'left', rtlMode: hasAr(D.tag) });
+      if (D.sector) { const cw = Math.min(5, 0.5 + D.sector.length * 0.11); s.addShape(pptx.ShapeType.roundRect, { x: 0.8, y: 3.25, w: cw, h: 0.3, rectRadius: 0.15, fill: { color: 'E6FFFA' }, line: { color: TEAL, width: 1 } }); s.addText(D.sector, { x: 0.8, y: 3.25, w: cw, h: 0.3, fontSize: 10, bold: true, color: TEAL, align: 'center', valign: 'middle', fontFace: ff(D.sector), margin: 0, isTextBox: true }); }
+      s.addShape(pptx.ShapeType.rect, { x: 0.8, y: 3.75, w: 1.4, h: 0.06, fill: { color: TEAL }, line: { color: TEAL, width: 0 } });
+      const by = []; if (D.students.length) by.push(TL(D.lang, 'Presented by : ', 'Présenté par : ', 'إنجاز الطلبة : ') + D.students.join(' • ')); if (D.supervisors.length) by.push(TL(D.lang, 'Supervised by : ', 'Encadré par : ', 'إشراف : ') + D.supervisors.join(' • '));
+      s.addText(by.join('\n'), { x: 0.8, y: 3.92, w: 8.4, h: 0.8, fontSize: 11, color: TXT, fontFace: ff(by.join('')), margin: 0, isTextBox: true, valign: 'top', paraSpaceAfter: 4 });
+      s.addText(TL(D.lang, 'Academic year ', 'Année universitaire ', 'السنة الجامعية ') + (D.year || yearNow()), { x: 0.8, y: 4.95, w: 4, h: 0.3, fontSize: 11, bold: true, color: NAVY, fontFace: 'Calibri', margin: 0, isTextBox: true });
       s.addText([{ text: TL(D.lang,'NATIONAL LABELLING COMMITTEE','COMITÉ NATIONAL DE LABÉLISATION','اللجنة الوطنية للتمييز'), options: { fontSize: 12, bold: true, color: NAVY, breakLine: true } }, { text: TL(D.lang,'INNOVATIVE PROJECTS, STARTUPS AND INCUBATORS','DES PROJETS INNOVANTS, STARTUPS ET INCUBATEURS','للمشاريع المبتكرة والمؤسسات الناشئة والحاضنات'), options: { fontSize: 7.5, color: MUTED } }], { x: 4.6, y: 4.85, w: 5, h: 0.5, align: 'right', fontFace: 'Calibri', margin: 0, isTextBox: true });
     } else if (sp.kind === 'thanks') {
       backdrop(s, true);
@@ -4294,7 +4309,7 @@ function gather() {
   const dom = ['d_proc', 'd_func', 'd_cust', 'd_offer', 'd_model'].filter(k => g[k] && g[k + '_t']).map(k => g[k + '_t']);
   const impact = [g.obj_s, g.obj_m].filter(Boolean);
   return {
-    lang: L, name: v('projName') || 'My Project', tag: me.dk_tag || '', univ: me.univ || '', faculty: me.faculty || '', dept: me.dept || '',
+    lang: L, year: me.year || '', sector: v('projSector'), name: v('projName') || 'My Project', tag: me.dk_tag || '', univ: me.univ || '', faculty: me.faculty || '', dept: me.dept || '',
     students: [g.s1n, g.s2n, g.s3n].filter(Boolean), supervisors: [g.e0n, g.e1n, g.e2n].filter(Boolean), supSpecs: [g.e0s, g.e1s, g.e2s],
     email: me.dk_email || '', phone: me.dk_phone || '', logo: (typeof logoBase64 !== 'undefined' && logoBase64) || '',
     idea: v('projIdea'), problem: i.problem || '', solution: i.solution || '', innovation: i.innovation || '', impact: impact,
@@ -4348,7 +4363,7 @@ async function trBatch(list, lang) {
 }
 async function translateD(D) {
   const refs = [], add = (o, k) => { if (o && typeof o[k] === 'string' && needs(o[k], D.lang)) refs.push([o, k]); };
-  ['tag', 'idea', 'problem', 'solution', 'innovation', 'team', 'roles', 'prototype', 'supply', 'segment', 'potential', 'why', 'obj_s', 'obj_m', 'obj_l', 'pat', 'mar', 'cop'].forEach(k => add(D, k));
+  ['tag', 'sector', 'dept', 'faculty', 'idea', 'problem', 'solution', 'innovation', 'team', 'roles', 'prototype', 'supply', 'segment', 'potential', 'why', 'obj_s', 'obj_m', 'obj_l', 'pat', 'mar', 'cop'].forEach(k => add(D, k));
   ['impact', 'values', 'domains', 'supSpecs'].forEach(k => D[k].forEach((_, i) => add(D[k], i)));
   D.comps.forEach(c => ['t', 'f', 'w'].forEach(k => add(c, k)));
   D.bmc.forEach(b => add(b, 't'));
@@ -4422,12 +4437,12 @@ function slices(cv) {
 }
 const stripTags = s => String(s).replace(/<[^>]+>/g, '').trim();
 async function guideParts() {
-  const S = window.FSX.docSections('memoir'), me = st().memoir, lang = L;
-  let failed = false;
+  const S = window.FSX.docSections('memoir'), me = st().memoir, lang = L, D = gather();
+  let failed = await translateD(D);
   const T = async sec => { if (!sec) return sec; const r = await trHtml(sec.b, lang); failed = failed || r.failed; return { h: sec.h, b: r.html }; };
   const card = await T(S[1]), axes = []; for (const a of S.slice(2, 8)) axes.push(await T(a));
   const annex = await T(S[8]);
-  return { S, me, card, axes, annex, failed };
+  return { S, me, D, card, axes, annex, failed };
 }
 const tocItems = P => {
   const rows = [{ t: P.card.h, ax: 1 }];
@@ -4441,17 +4456,38 @@ function dividerHtml(h, img) {
     '<div style="position:absolute;left:70px;right:70px;top:' + (img ? 238 : 400) + 'px;padding:12px 20px;background:rgba(255,255,255,.9);border-radius:12px;border-' + (rtl ? 'right' : 'left') + ':7px solid #e4002b"><div style="font-size:22px;color:#111">' + esc(a) + '</div>' + (b ? '<div style="font-size:' + fs + 'px;font-weight:bold;color:#e4002b;margin-top:6px;line-height:1.25">' + esc(b) + '</div>' : '') + '</div>' +
     (img ? '' : '<div style="position:absolute;right:90px;top:340px;width:110px;height:110px;background:#e4002b"></div><div style="position:absolute;left:150px;top:640px;width:110px;height:110px;background:#e4002b"></div>') + '</div>';
 }
+function gardeInner(D, logoSrc) {
+  const l = D.lang, T = (e, f, a) => TL(l, e, f, a), rtl = l === 'ar';
+  const sup = D.supervisors.map((x, i) => esc(x) + (D.supSpecs[i] ? ' <span style="color:#555">(' + esc(D.supSpecs[i]) + ')</span>' : '')).join('<br>');
+  const stu = D.students.map(esc).join('<br>');
+  return '<div style="text-align:center;direction:' + (rtl ? 'rtl' : 'ltr') + ';font-family:Arial,Tahoma,sans-serif;color:#111">' +
+    '<div style="font-size:14px;line-height:1.7">' + T('People\'s Democratic Republic of Algeria', 'République Algérienne Démocratique et Populaire', 'الجمهورية الجزائرية الديمقراطية الشعبية') + '<br>' + T('Ministry of Higher Education and Scientific Research', 'Ministère de l’Enseignement Supérieur et de la Recherche Scientifique', 'وزارة التعليم العالي والبحث العلمي') + '</div>' +
+    ([D.univ, D.faculty, D.dept].some(Boolean) ? '<div style="margin-top:14px;font-size:15px;font-weight:bold;color:#0a6e4b;line-height:1.6">' + [D.univ, D.faculty, D.dept].filter(Boolean).map(esc).join('<br>') + '</div>' : '') +
+    '<div style="margin:60px auto 0;width:80%;border-top:3px solid #e4002b;border-bottom:3px solid #e4002b;padding:18px 0"><div style="font-size:16px;color:#e4002b;font-weight:bold">' + T('PROJECT GUIDE', 'GUIDE DU PROJET', 'دليل المشروع') + '</div><div style="font-size:14px;margin-top:6px">' + T('To obtain a diploma / startup under Ministerial Order 1275', 'Pour obtenir un diplôme / startup dans le cadre de l’Arrêté Ministériel 1275', 'للحصول على شهادة جامعية – مؤسسة ناشئة في إطار القرار الوزاري 1275') + '</div></div>' +
+    (logoSrc ? '<div style="margin-top:26px"><img src="' + logoSrc + '" style="max-height:100px;max-width:200px"></div>' : '') +
+    '<div style="margin:44px auto 0;width:86%;padding:30px 16px;border:2px solid #0a8f5b;border-radius:14px;background:#f6fbf8"><div style="font-size:36px;font-weight:bold;color:#1e3a5f;line-height:1.3">' + esc(D.name) + '</div>' +
+    (D.tag ? '<div style="font-size:16px;color:#c53030;font-style:italic;margin-top:10px">' + esc(D.tag) + '</div>' : '') +
+    (D.sector ? '<div style="display:inline-block;margin-top:14px;padding:5px 16px;border-radius:16px;background:#0a8f5b;color:#fff;font-size:13px">' + esc(D.sector) + '</div>' : '') + '</div>' +
+    '<table style="width:92%;margin:70px auto 0;border-collapse:collapse;font-size:14px;line-height:1.7;text-align:' + (rtl ? 'right' : 'left') + '"><tr>' +
+    '<td style="width:50%;vertical-align:top;border:0;padding:0 10px"><b style="color:#e4002b">' + T('Prepared by', 'Réalisé par', 'إعداد الطلبة') + '</b><br>' + (stu || '—') + '</td>' +
+    '<td style="width:50%;vertical-align:top;border:0;padding:0 10px"><b style="color:#e4002b">' + T('Supervised by', 'Encadré par', 'تحت إشراف') + '</b><br>' + (sup || '—') + '</td></tr></table>' +
+    '<div style="margin-top:56px;font-size:16px;font-weight:bold">' + T('Academic year', 'Année universitaire', 'السنة الجامعية') + ' : ' + esc(D.year || yearNow()) + '</div></div>';
+}
+function gardeFullHtml(D) {
+  return '<div style="width:794px;height:1123px;position:relative;background:#fff"><img src="' + GIMG.frame + '" style="position:absolute;left:0;top:0;width:794px;height:1123px"><div style="position:absolute;left:70px;right:70px;top:275px">' + gardeInner(D, D.logo) + '</div></div>';
+}
 async function guidePDF() {
   showLoading(tr('جاري إنشاء الدليل PDF...', 'Création du guide PDF...', 'Building guide PDF...'));
   try {
     const P = await guideParts(), pdf = new window.jspdf.jsPDF('p', 'mm', 'a4');
     showLoading(tr('جاري تنسيق الصفحات...', 'Mise en page...', 'Laying out pages...'));
     const cover = (await snap(coverHtml(P.me), 794, 1.3)).toDataURL('image/jpeg', .9);
+    const garde = (await snap(gardeFullHtml(P.D), 794, 1.3)).toDataURL('image/jpeg', .92);
     const render = async (title, body) => slices(await snap(gdWrap('<h2 class="ax">' + title + '</h2>' + body), 680, 1.6));
     const cardP = await render(P.card.h, P.card.b);
     const axP = []; for (const a of P.axes) axP.push(await render(a.h, a.b));
     const anP = P.annex ? await render(P.annex.h, P.annex.b) : [];
-    let page = 2; const cardStart = page; page += cardP.length; const tocPage = page; page += 1;
+    let page = 3; const cardStart = page; page += cardP.length; const tocPage = page; page += 1;
     const axDiv = [];
     P.axes.forEach((a, i) => { axDiv.push(page); page += 1 + axP[i].length; });
     const anStart = page, rows = tocItems(P);
@@ -4466,6 +4502,7 @@ async function guidePDF() {
       pdf.setFontSize(20); pdf.setTextColor(30); pdf.text(String(num), 10, 285);
     };
     pdf.addImage(cover, 'JPEG', 0, 0, 210, 297); n = 1;
+    next(); pdf.addImage(garde, 'JPEG', 0, 0, 210, 297);
     cardP.forEach((c, i) => addFrame(c, cardStart + i));
     addFrame(toc, tocPage);
     for (let i = 0; i < P.axes.length; i++) {
@@ -4481,21 +4518,29 @@ async function guidePDF() {
 async function guideWord() {
   showLoading(tr('جاري إنشاء Word...', 'Création Word...', 'Building Word...'));
   try {
-  const P = await guideParts(), rows = tocItems(P), br = '<br clear="all" style="page-break-before:always">';
-  const css = GCSS.replace(/\.gd /g, '').replace(/\.gd/g, 'body') + 'h1.dv{font-size:36px;color:#e4002b;margin-top:200px}';
-  const head = '<p style="font-size:9pt;color:#555;border-bottom:2px solid #0a8f5b">' + FR_HEAD + '</p>';
-  const cover = '<div style="text-align:center;margin-top:120px"><h1 style="font-size:40px;color:#e4002b;font-style:italic">Guide du projet</h1><h2>Pour obtenir un diplôme/startup<br>Dans le cadre de l\'Arrêté Ministériel 1275</h2><h2 style="color:#0a6e4b">' + esc(v('projName')) + '</h2><p>' + esc([P.me.univ, P.me.faculty, P.me.dept, P.me.year].filter(Boolean).join(' — ')) + '</p></div>';
-  const toc = '<h2 class="ax">' + tr('جدول المحتويات', 'Table des matières', 'Table of contents') + '</h2>' + rows.map(r => '<p style="' + (r.ax ? 'font-weight:bold;border-bottom:2px solid #e4002b' : 'margin-' + (dirNow() === 'rtl' ? 'right' : 'left') + ':20px') + '">' + esc(r.t) + '</p>').join('');
-  let body = cover + br + head + '<h2 class="ax">' + P.card.h + '</h2>' + P.card.b + br + head + toc;
-  P.axes.forEach(a => { body += br + '<h1 class="dv">' + esc(a.h) + '</h1>' + br + head + '<h2 class="ax">' + a.h + '</h2>' + a.b; });
-  if (P.annex) body += br + head + '<h2 class="ax">' + P.annex.h + '</h2>' + P.annex.b;
-  const html = '\ufeff<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>' + css + '</style></head><body dir="' + dirNow() + '">' + body + '<p style="font-size:8pt;color:#555;border-top:2px solid #0a8f5b">' + FR_FOOT + '</p></body></html>';
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'application/msword' })); a.download = (v('projName') || 'Guide').replace(/[^\p{L}\p{N}]+/gu, '_') + '_Guide1275.doc';
-  document.body.appendChild(a); a.click(); a.remove();
-  toast(P.failed ? '⚠️ ' + tr('تعذرت ترجمة بعض النصوص', 'Certains textes n’ont pas été traduits', 'Some texts could not be translated') : '✅ Word', P.failed ? 'warning' : 'success', 5000);
+    const P = await guideParts(), rows = tocItems(P), br = '<br clear="all" style="page-break-before:always">', imgs = [];
+    const addImg = du => { const m = /^data:(image\/\w+);base64,(.*)$/.exec(du); if (!m) return ''; const loc = 'file:///C:/fs/img' + (imgs.length + 1) + '.' + (m[1] === 'image/png' ? 'png' : 'jpg'); imgs.push({ loc, type: m[1], data: m[2] }); return loc; };
+    const pageImg = loc => '<p style="text-align:center;margin:0"><img src="' + loc + '" width="680" height="962" style="width:17.8cm;height:25.2cm"></p>';
+    const css = GCSS.replace(/\.gd /g, '').replace(/\.gd/g, 'body') + '@page Section1{size:21cm 29.7cm;margin:1.4cm}div.Section1{page:Section1}';
+    const head = '<p style="font-size:9pt;color:#555;border-bottom:2px solid #0a8f5b">' + FR_HEAD + '</p>';
+    const coverLoc = addImg((await snap(coverHtml(P.me), 794, 1.1)).toDataURL('image/jpeg', .85));
+    const toc = '<h2 class="ax">' + tr('جدول المحتويات', 'Table des matières', 'Table of contents') + '</h2>' + rows.map(r => '<p style="' + (r.ax ? 'font-weight:bold;border-bottom:2px solid #e4002b' : 'margin-' + (dirNow() === 'rtl' ? 'right' : 'left') + ':20px') + '">' + esc(r.t) + '</p>').join('');
+    let body = pageImg(coverLoc) + br + gardeInner(P.D, P.D.logo ? addImg(P.D.logo) : '') + br + head + '<h2 class="ax">' + P.card.h + '</h2>' + P.card.b + br + head + toc;
+    for (let i = 0; i < P.axes.length; i++) {
+      const a = P.axes[i], loc = addImg((await snap(dividerHtml(a.h, GIMG.ax[i]), 794, 1.0)).toDataURL('image/jpeg', .82));
+      body += br + pageImg(loc) + br + head + '<h2 class="ax">' + a.h + '</h2>' + a.b;
+    }
+    if (P.annex) body += br + head + '<h2 class="ax">' + P.annex.h + '</h2>' + P.annex.b;
+    const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>' + css + '</style></head><body dir="' + dirNow() + '"><div class="Section1">' + body + '<p style="font-size:8pt;color:#555;border-top:2px solid #0a8f5b">' + FR_FOOT + '</p></div></body></html>';
+    const bd = '----=_NextPart_FS' + Date.now(), b64 = x => btoa(unescape(encodeURIComponent(x))), wrap = x => x.replace(/.{1,76}/g, '$&\r\n');
+    let mime = 'MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="' + bd + '"; type="text/html"\r\n\r\n--' + bd + '\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/fs/doc.htm\r\n\r\n' + wrap(b64(html)) + '\r\n';
+    imgs.forEach(im => { mime += '--' + bd + '\r\nContent-Location: ' + im.loc + '\r\nContent-Transfer-Encoding: base64\r\nContent-Type: ' + im.type + '\r\n\r\n' + wrap(im.data) + '\r\n'; });
+    mime += '--' + bd + '--\r\n';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([mime], { type: 'application/msword' })); a.download = (v('projName') || 'Guide').replace(/[^\p{L}\p{N}]+/gu, '_') + '_Guide1275.doc';
+    document.body.appendChild(a); a.click(); a.remove();
+    toast(P.failed ? '⚠️ ' + tr('تعذرت ترجمة بعض النصوص', 'Certains textes n’ont pas été traduits', 'Some texts could not be translated') : '✅ Word', P.failed ? 'warning' : 'success', 5000);
   } catch (e) { console.error(e); toast('Word: ' + e.message, 'error', 6000); } finally { hideLoading(); }
 }
-G.__FSP.dbg = { snap, coverHtml, gdWrap, dividerHtml, slices };
 const cont = document.querySelector('.container');
 cont.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
