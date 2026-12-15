@@ -3569,8 +3569,11 @@ function financeBlocks() {
 const sub = list => list.map(x => '<h3>' + x[0] + '</h3>' + x[1]).join('');
 
 /* ── الملحق 4: نموذج العمل ── */
+const bmcFig = n => { if (n !== 8 && n !== 9) return ''; if (val('bmc' + n).includes('💰')) return ''; const M = model(); if (!M.hasData) return ''; const y = M.years;
+  const L2 = n === 8 ? [1, 3, 5].map(k => tr('الإيرادات السنة ', 'CA année ', 'Revenue year ') + k + ' : ' + fmt(y[k - 1].ca) + ' DZD') : [tr('الاستثمارات الأولية : ', 'Investissements initiaux : ', 'Initial investment: ') + fmt(M.capex) + ' DZD', tr('التكاليف السنوية (السنة 1) : ', 'Charges annuelles (an 1) : ', 'Annual costs (year 1): ') + fmt(y[0].materials + y[0].wages + y[0].social + y[0].other) + ' DZD', tr('تكلفة الوحدة : ', 'Coût unitaire : ', 'Unit cost: ') + fmt(M.unitCost) + ' DZD'];
+  return '<br>' + L2.map(x => '💰 ' + x).join('<br>'); };
 function bmcGrid() {
-  const c = n => '<b>' + t('b' + n) + '</b><br>' + (val('bmc' + n) ? nl(val('bmc' + n)) : todo());
+  const c = n => '<b>' + t('b' + n) + '</b><br>' + (val('bmc' + n) ? nl(val('bmc' + n)) : todo()) + bmcFig(n);
   const td = (n, a) => '<td ' + (a || '') + ' style="vertical-align:top;text-align:start">' + c(n) + '</td>';
   return '<table><tr>' + td(1, 'rowspan="2"') + td(2) + td(3, 'rowspan="2" colspan="2"') + td(6) + td(4, 'rowspan="2"') + '</tr><tr>' + td(7) + td(5) + '</tr><tr>' + td(9, 'colspan="3"') + td(8, 'colspan="3"') + '</tr></table>';
 }
@@ -3825,6 +3828,7 @@ const BASE = () => [
   ['projCapital', tr('رأس المال المتوفر (دج) — اكتب 0 إن لم يوجد', 'Apport disponible (DA), 0 si aucun', 'Available capital (DZD), 0 if none'), 'number', 1],
   ['s1n', tr('اسم ولقب الطالب', 'Nom de l’étudiant', 'Student name'), 'text', 1],
   ['team', tr('مهارات الفريق (من يعرف ماذا)', 'Compétences de l’équipe', 'Team skills'), 'text', 1],
+  ['dk_tag', tr('الشعار النصي للمشروع Slogan (اختياري)', 'Slogan du projet (facultatif)', 'Project slogan (optional)'), 'text', 0],
   ['e0s', tr('تخصص المشرف (اختياري)', 'Spécialité de l’encadrant (facultatif)', 'Supervisor speciality (optional)'), 'text', 0],
   ['faculty', tr('الكلية / المعهد (اختياري)', 'Faculté / Institut (facultatif)', 'Faculty (optional)'), 'text', 0],
   ['dept', tr('القسم / التخصص (اختياري)', 'Département / spécialité (facultatif)', 'Department (optional)'), 'text', 0],
@@ -3835,7 +3839,7 @@ const BASE = () => [
   ['univ', tr('الجامعة (اختياري)', 'Université (facultatif)', 'University (optional)'), 'text', 0],
   ['projPrice', tr('سعر البيع إن كنت تعرفه (اختياري)', 'Prix de vente (facultatif)', 'Selling price (optional)'), 'number', 0]
 ];
-const baseStore = k => (['where', 's1n', 's2n', 's3n', 'e0n', 'e0s'].includes(k) ? [F.guide, k] : k === 'team' ? [F.idea, 'team'] : ['univ', 'faculty', 'dept', 'year'].includes(k) ? [F.memoir, k] : null);
+const baseStore = k => (['where', 's1n', 's2n', 's3n', 'e0n', 'e0s'].includes(k) ? [F.guide, k] : k === 'team' ? [F.idea, 'team'] : ['univ', 'faculty', 'dept', 'year', 'dk_tag'].includes(k) ? [F.memoir, k] : null);
 const baseGet = k => { const s = baseStore(k); return s ? String(s[0][s[1]] || '') : val(k); };
 const missingBase = () => BASE().filter(f => f[3] && (!baseGet(f[0]) || (f[0] === 'projIdea' && baseGet(f[0]).length < 40)));
 const signature = () => [val('projName'), val('projIdea'), G('where'), val('projCapital')].join('|');
@@ -4102,6 +4106,7 @@ const bul = (t, max, o) => { const out = []; let n = 0; for (const x of sents(t)
 const VAL_LBL = { v_new: ['Newness', 'Modernité', 'الحداثة'], v_perf: ['Performance', 'Performance', 'الأداء'], v_flex: ['Customisation', 'Flexibilité', 'المرونة'], v_task: ['Getting the job done', 'Accomplissement de tâches', 'إنجاز المهام'], v_design: ['Design', 'Conception', 'التصميم'], v_cost: ['Cost reduction', 'Réduction des coûts', 'تخفيض التكاليف'], v_risk: ['Risk reduction', 'Réduction des risques', 'تقليل المخاطر'], v_access: ['Accessibility', 'Accessibilité', 'سهولة الوصول'], v_easy: ['Ease of use', 'Facilité d’utilisation', 'سهولة الاستعمال'] };
 const yearNow = () => { const d = new Date(), y = d.getFullYear(); return d.getMonth() >= 8 ? y + '/' + (y + 1) : (y - 1) + '/' + y; };
 function makeSpecs(D) {
+  const MD = D.media || {}, im = k => MD[k] || [];
   const l = D.lang || 'en', T = (e, f, a) => TL(l, e, f, a);
   const it = (t, o) => Object.assign({ t: String(t) }, o || {});
   const S = [];
@@ -4125,19 +4130,19 @@ function makeSpecs(D) {
   if (D.students.length) team.push({ h: T('MEMBERS', 'MEMBRES', 'الأعضاء'), items: [it(D.students.join(' & '), { c: BLUE, b: 1 })] });
   const skills = lines(D.team).concat(lines(D.roles));
   if (skills.length) team.push({ h: T('SPECIFIC SKILLS AND ROLE WITHIN THE PROJECT.', 'COMPÉTENCES ET RÔLE DANS LE PROJET.', 'المهارات والدور داخل المشروع.'), items: skills.map(x => it(cut(x, 220), { c: BLUE, bl: 1, b: 1 })) });
-  S.push({ num: '03', title: T('THE TEAM', 'L’ÉQUIPE', 'فريق العمل'), blocks: team });
+  S.push({ num: '03', title: T('THE TEAM', 'L’ÉQUIPE', 'فريق العمل'), blocks: team, imgs: im('team').slice(0, 2) });
 
-  S.push({ num: '04', title: T('TARGETED PROBLEM', 'PROBLÈME CIBLÉ', 'المشكلة المستهدفة'), blocks: [{ items: bul(D.problem, 950) }] });
+  S.push({ num: '04', title: T('TARGETED PROBLEM', 'PROBLÈME CIBLÉ', 'المشكلة المستهدفة'), blocks: [{ items: bul(D.problem, 950) }], imgs: im('idea').slice(0, 1) });
   const sol = bul(D.solution || D.idea, 720);
   bul(D.innovation, 380, { c: TEAL, b: 1 }).forEach(x => sol.push(x));
-  S.push({ num: '05', title: T('THE PROPOSED SOLUTION', 'LA SOLUTION PROPOSÉE', 'الحل المقترح'), blocks: [{ h: T('CONCISE AND CLEAR DESCRIPTION OF THE PROPOSED SOLUTION:', 'DESCRIPTION CLAIRE ET CONCISE DE LA SOLUTION :', 'وصف موجز وواضح للحل المقترح :'), items: sol }] });
+  S.push({ num: '05', title: T('THE PROPOSED SOLUTION', 'LA SOLUTION PROPOSÉE', 'الحل المقترح'), blocks: [{ h: T('CONCISE AND CLEAR DESCRIPTION OF THE PROPOSED SOLUTION:', 'DESCRIPTION CLAIRE ET CONCISE DE LA SOLUTION :', 'وصف موجز وواضح للحل المقترح :'), items: sol }], imgs: im('idea')[1] ? [im('idea')[1]] : im('innov').slice(0, 1) });
 
   const pr = [];
   if (D.link1) pr.push(it(T('Link to interface : ', 'Lien vers l’interface : ', 'رابط الواجهة : ') + D.link1, { b: 1 }));
   if (D.link2) pr.push(it(T('Link to platform : ', 'Lien vers la plateforme : ', 'رابط المنصة : ') + D.link2, { b: 1 }));
   if (D.video) pr.push(it(T('Link to Prototype video : ', 'Lien vidéo du prototype : ', 'رابط فيديو النموذج : ') + D.video, { b: 1 }));
   bul(D.prototype, 650).forEach(x => pr.push(x));
-  S.push({ kind: 'proto', num: '06', title: T('PROTOTYPE PRESENTATION (PRODUCT/SERVICE)', 'PRÉSENTATION DU PROTOTYPE (PRODUIT/SERVICE)', 'عرض النموذج الأولي (منتج/خدمة)'), blocks: [{ h: T('LINK TO YOUR PROTOTYPE/SERVICE :', 'LIEN VERS VOTRE PROTOTYPE/SERVICE :', 'رابط النموذج الأولي / الخدمة :'), items: pr }], photos: D.photos });
+  S.push({ kind: 'proto', num: '06', title: T('PROTOTYPE PRESENTATION (PRODUCT/SERVICE)', 'PRÉSENTATION DU PROTOTYPE (PRODUIT/SERVICE)', 'عرض النموذج الأولي (منتج/خدمة)'), blocks: [{ h: T('LINK TO YOUR PROTOTYPE/SERVICE :', 'LIEN VERS VOTRE PROTOTYPE/SERVICE :', 'رابط النموذج الأولي / الخدمة :'), items: pr }], photos: D.media ? im('proto').map(x => x.d) : (D.photos || []) });
 
   const none = T('None', 'Aucun', 'لا يوجد');
   S.push({ num: '07', title: T('PATENTS, TRADEMARKS AND INTELLECTUAL PROPERTY RIGHTS', 'BREVETS, MARQUES ET PROPRIÉTÉ INTELLECTUELLE', 'براءات الاختراع والعلامات والملكية الفكرية'), blocks: [{ h: T('INTELLECTUAL PROPERTY STATUS', 'STATUT DE LA PROPRIÉTÉ INTELLECTUELLE', 'وضعية الملكية الفكرية'), items: [
@@ -4147,7 +4152,7 @@ function makeSpecs(D) {
 
   const avItems = D.values.map(x => it(cut(x, 230), { bl: 1 }));
   D.domains.forEach(x => avItems.push(it(cut(x, 200), { bl: 1 })));
-  S.push({ num: '08', title: T('ADDED VALUE', 'VALEUR AJOUTÉE', 'القيمة المضافة'), blocks: [{ h: T('Value for Customers :', 'Valeur pour les clients :', 'القيمة المقدّمة للزبائن :'), items: avItems }] });
+  S.push({ num: '08', title: T('ADDED VALUE', 'VALEUR AJOUTÉE', 'القيمة المضافة'), blocks: [{ h: T('Value for Customers :', 'Valeur pour les clients :', 'القيمة المقدّمة للزبائن :'), items: avItems }], imgs: im('innov').slice(0, 1) });
 
   const ca = [];
   D.comps.forEach(c => ca.push(it(c.n + (c.t ? ' (' + c.t + ')' : '') + (c.f ? ' — ' + T('Strengths: ', 'Forces : ', 'نقاط القوة: ') + c.f : '') + (c.w ? ' — ' + T('Weaknesses: ', 'Faiblesses : ', 'نقاط الضعف: ') + c.w : ''), { bl: 1 })));
@@ -4160,14 +4165,15 @@ function makeSpecs(D) {
   if (D.potential) tm.push(it(cut(D.potential, 380), { bl: 1 }));
   if (D.why) tm.push(it(cut(D.why, 320), { bl: 1 }));
   if (D.tam) tm.push(it(T('Market size — ', 'Taille du marché — ', 'حجم السوق — ') + 'TAM: ' + fm(D.tam) + ' DZD | SAM: ' + fm(D.sam) + ' DZD | SOM: ' + fm(D.som) + ' DZD', { c: TEAL, b: 1 }));
-  S.push({ num: '10', title: T('TARGET MARKET ANALYSIS', 'ANALYSE DU MARCHÉ CIBLE', 'تحليل السوق المستهدف'), blocks: [{ items: tm }] });
+  S.push({ num: '10', title: T('TARGET MARKET ANALYSIS', 'ANALYSE DU MARCHÉ CIBLE', 'تحليل السوق المستهدف'), blocks: [{ items: tm }], imgs: im('market').slice(0, 1) });
 
   S.push({ kind: 'bmc', num: '11', title: T('BUSINESS MODEL', 'MODÈLE D’AFFAIRES', 'نموذج العمل'), bmc: D.bmc });
 
   const rm = [];
   [[T('Short term', 'Court terme', 'المدى القصير'), D.obj_s], [T('Medium term', 'Moyen terme', 'المدى المتوسط'), D.obj_m], [T('Long term', 'Long terme', 'المدى الطويل'), D.obj_l]].forEach(x => { if (x[1]) rm.push(it(x[0] + ': ' + cut(x[1], 280), { bl: 1 })); });
   D.tasks.forEach(tk => rm.push(it(T('Month ', 'Mois ', 'الشهر ') + tk.s + (tk.d > 1 ? '–' + (tk.s + tk.d - 1) : '') + ' : ' + tk.n + (tk.r ? ' → ' + cut(tk.r, 120) : ''), { bl: 1 })));
-  S.push({ num: '12', title: T('PROJECT ROADMAP AND DEVELOPMENT STRATEGY', 'FEUILLE DE ROUTE ET STRATÉGIE DE DÉVELOPPEMENT', 'خارطة الطريق واستراتيجية التطوير'), blocks: [{ h: T('Project Roadmap and Development Strategy', 'Feuille de route et stratégie de développement', 'خارطة الطريق واستراتيجية التطوير'), items: rm }] });
+  S.push({ num: '12', title: T('PROJECT ROADMAP AND DEVELOPMENT STRATEGY', 'FEUILLE DE ROUTE ET STRATÉGIE DE DÉVELOPPEMENT', 'خارطة الطريق واستراتيجية التطوير'), blocks: [{ h: T('Project Roadmap and Development Strategy', 'Feuille de route et stratégie de développement', 'خارطة الطريق واستراتيجية التطوير'), items: rm }], imgs: im('prod').slice(0, 1) });
+  if (D.fin) S.push({ num: '13', title: T('FINANCIAL OVERVIEW', 'APERÇU FINANCIER', 'الملخص المالي'), blocks: [{ h: T('Key figures', 'Chiffres clés', 'الأرقام الرئيسية'), items: D.fin.rows.map(r => it(r, { bl: 1 })) }], imgs: [{ d: D.fin.chart, cap: T('Revenue and net result over 5 years (DZD)', 'CA et résultat net sur 5 ans (DZD)', 'رقم الأعمال والنتيجة الصافية خلال 5 سنوات (دج)') }], imgW: 4.5 });
   S.push({ kind: 'thanks', title: T('Thank you', 'Merci', 'شكراً لكم'), content: [D.name] });
   S.forEach(s => {
     if (s.blocks) { s.blocks.forEach(b => { if (!b.items.length) b.items = [{ t: '—' }]; }); if (!s.content) s.content = s.blocks.reduce((a, b) => a.concat(b.items.map(i => i.t)), []); }
@@ -4197,7 +4203,8 @@ function drawDeck(pptx, specs, D) {
       s.addShape(pptx.ShapeType.ellipse, { x: 0.4, y: 0.26, w: 0.52, h: 0.52, fill: { color: TEAL }, line: { color: TEAL, width: 0 } });
       s.addText(num, { x: 0.4, y: 0.26, w: 0.52, h: 0.52, fontSize: 13, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', fontFace: 'Calibri', margin: 0, isTextBox: true });
     }
-    s.addText(title, { x: 1.08, y: 0.24, w: 8.5, h: 0.56, fontSize: title.length > 42 ? 16 : 21, bold: true, color: NAVY, fontFace: hasAr(title) ? 'Arial' : 'Calibri', margin: 0, isTextBox: true, valign: 'middle', align: hasAr(title) ? 'right' : 'left', rtlMode: hasAr(title) });
+    if (D.logo) s.addImage({ data: img(D.logo), x: 9.0, y: 0.2, w: 0.62, h: 0.62, sizing: { type: 'contain', w: 0.62, h: 0.62 } });
+    s.addText(title, { x: 1.08, y: 0.24, w: D.logo ? 7.8 : 8.5, h: 0.56, fontSize: title.length > 42 ? 16 : 21, bold: true, color: NAVY, fontFace: hasAr(title) ? 'Arial' : 'Calibri', margin: 0, isTextBox: true, valign: 'middle', align: hasAr(title) ? 'right' : 'left', rtlMode: hasAr(title) });
     s.addShape(pptx.ShapeType.rect, { x: 1.08, y: 0.82, w: 0.9, h: 0.045, fill: { color: TEAL }, line: { color: TEAL, width: 0 } });
   }
   function card(s, x, y, w, h) { s.addShape(pptx.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.1, fill: { color: 'FFFFFF' }, line: { color: 'E2E8F0', width: 0.75 }, shadow: sh() }); }
@@ -4293,13 +4300,36 @@ function drawDeck(pptx, specs, D) {
       } else if (sp.kind === 'proto' && sp.photos && sp.photos.length) {
         flow(s, sp.blocks, 0.7, 1.25, 5.2, 5.05, 14);
         sp.photos.slice(0, 4).forEach((p, i) => s.addImage({ data: img(p), x: 6.2 + (i % 2) * 1.6, y: 1.25 + Math.floor(i / 2) * 1.85, w: 1.5, h: 1.75, sizing: { type: 'contain', w: 1.5, h: 1.75 } }));
+      } else if (sp.imgs && sp.imgs.length) {
+        const iw = sp.imgW || 2.7, ix = 9.3 - iw;
+        flow(s, sp.blocks, 0.7, 1.25, ix - 0.7 - 0.25, 5.05, 15);
+        const ih = sp.imgs.length > 1 ? 1.65 : Math.min(2.9, iw * 0.62);
+        sp.imgs.slice(0, 2).forEach((m, i) => { const y = 1.3 + i * (ih + 0.35); s.addImage({ data: img(m.d), x: ix, y: y, w: iw, h: ih, sizing: { type: 'contain', w: iw, h: ih } }); if (m.cap) s.addText(m.cap, { x: ix, y: y + ih + 0.03, w: iw, h: 0.24, fontSize: 8, italic: true, color: MUTED, align: 'center', fontFace: ff(m.cap), margin: 0, isTextBox: true }); });
       } else flow(s, sp.blocks, 0.7, 1.25, 8.6, 5.05, 16);
       foot(s, n);
     }
   });
 }
 function buildPptx(Pptx, D) { const p = new Pptx(); drawDeck(p, makeSpecs(D), D); return p; }
-G.__FSP = { makeSpecs, drawDeck, buildPptx };
+/* حركات الانتقال + ظهور تدريجي للنصوص (تُحقن في ملف pptx) */
+function animateSlideXml(xml, idx, total, R) {
+  const trans = (idx === 0 || idx === total - 1) ? '<p:transition spd="slow"><p:fade/></p:transition>' : '<p:transition spd="med"><p:push dir="' + (R ? 'r' : 'l') + '"/></p:transition>';
+  const eff = []; const re = /<p:sp>[\s\S]*?<\/p:sp>/g; let m;
+  while ((m = re.exec(xml))) { const b = m[0]; if (!/txBox="1"/.test(b)) continue; const id = /<p:cNvPr id="(\d+)"/.exec(b), off = /<a:off x="(-?\d+)" y="(-?\d+)"/.exec(b); if (!id || !off) continue; const y = +off[2]; if (y > 822960 && y < 4750000) eff.push({ id: id[1], y }); }
+  eff.sort((a, b) => a.y - b.y);
+  let timing = '';
+  if (eff.length && idx > 0 && idx < total - 1) {
+    let c = 5; const items = eff.slice(0, 12).map((e, k) => { const a = c; c += 3; return '<p:par><p:cTn id="' + a + '" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" nodeType="' + (k ? 'withEffect' : 'afterEffect') + '"><p:stCondLst><p:cond delay="' + (k * 280) + '"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="' + (a + 1) + '" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="' + e.id + '"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="' + (a + 2) + '" dur="600"/><p:tgtEl><p:spTgt spid="' + e.id + '"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par>'; }).join('');
+    timing = '<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst><p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>' + items + '</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>';
+  }
+  return xml.replace('</p:clrMapOvr>', '</p:clrMapOvr>' + trans + timing);
+}
+async function animatePptx(JSZipLib, buf, R) {
+  const z = await JSZipLib.loadAsync(buf), names = Object.keys(z.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => parseInt(a.match(/(\d+)\.xml/)[1]) - parseInt(b.match(/(\d+)\.xml/)[1]));
+  for (let i = 0; i < names.length; i++) { const xml = await z.file(names[i]).async('string'); z.file(names[i], animateSlideXml(xml, i, names.length, R)); }
+  return z.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+}
+G.__FSP = { makeSpecs, drawDeck, buildPptx, animatePptx };
 if (typeof document === 'undefined' || !document.querySelector('.container') || !window.FSX) return;
 
 /* ═════════ 3) ربط الواجهة ═════════ */
@@ -4324,7 +4354,10 @@ function gather() {
     pat: me.dk_pat || '', mar: me.dk_mar || '', cop: me.dk_cop || '', values: vals, domains: dom,
     comps: (Array.isArray(g.comps) ? g.comps : []).filter(c => c && c.n), supply: m.supply || '',
     segment: m.segment || '', potential: g.potential || '', why: g.why || '', tam: tam, sam: sam, som: som,
-    bmc: BMC_T.map(x => ({ k: x[0], title: TL(L, ...BMC_TITLES[x[0]]), t: v('bmc' + x[1]) })),
+    media: (() => { const m = secOfMedia(), o = {}; SEC_KEYS.forEach(k => { o[k] = m[k].map(x => ({ d: x.d, cap: x.cap || '' })); }); return o; })(),
+    fin: (() => { const M = window.FSX.model(); if (!M.hasData) return null; const y = M.years, TT = (a, f, e) => TL(L, e, f, a), yr = k => TT('السنة ', 'An ', 'Year ') + k;
+      return { chart: chartRev(M), rows: [1, 3, 5].map(k => yr(k) + ' — ' + TT('رقم الأعمال: ', 'CA : ', 'Revenue: ') + fm(y[k - 1].ca) + ' | ' + TT('النتيجة الصافية: ', 'Résultat net : ', 'Net: ') + fm(y[k - 1].net)).concat([TT('رأس المال المقدَّر: ', 'Capital estimé : ', 'Estimated capital: ') + fm(M.need) + cur(), TT('التمويل المتوفر: ', 'Financement disponible : ', 'Available funding: ') + fm(M.equity + M.loan) + cur(), (M.gap > 0 ? TT('التمويل الناقص: ', 'Besoin restant : ', 'Funding gap: ') : TT('الفائض: ', 'Excédent : ', 'Surplus: ')) + fm(Math.abs(M.gap)) + cur()]) }; })(),
+    bmc: (() => { const A = bmcAmounts(); return BMC_T.map(x => { let t = v('bmc' + x[1]); if (A && !t.includes('💰')) { if (x[0] === 'revenues') t = (t + '\n' + A.rev.join('\n')).trim(); if (x[0] === 'costs') t = (t + '\n' + A.cost.join('\n')).trim(); } return { k: x[0], title: TL(L, ...BMC_TITLES[x[0]]), t }; }); })(),
     obj_s: g.obj_s || '', obj_m: g.obj_m || '', obj_l: g.obj_l || '', tasks: (Array.isArray(g.tasks) ? g.tasks : []).filter(x => x && x.n).map(x => ({ n: x.n, s: num(x.s) || 1, d: num(x.d) || 1, r: x.r || '' }))
   };
 }
@@ -4375,6 +4408,7 @@ async function translateD(D) {
   D.comps.forEach(c => ['t', 'f', 'w'].forEach(k => add(c, k)));
   D.bmc.forEach(b => add(b, 't'));
   D.tasks.forEach(t => ['n', 'r'].forEach(k => add(t, k)));
+  Object.keys(D.media || {}).forEach(k => D.media[k].forEach(m => add(m, 'cap')));
   if (!refs.length) return false;
   const failed = await trBatch(refs.map(r => r[0][r[1]].trim()), D.lang);
   refs.forEach(r => { r[0][r[1]] = tx(r[0][r[1]].trim(), D.lang); });
@@ -4390,12 +4424,19 @@ async function trHtml(html, lang) {
   return { html: d.innerHTML, failed };
 }
 const tr = (a, f, e) => (L === 'fr' ? f : L === 'en' ? e : a);
+function loadJSZip() {
+  return window.JSZip ? Promise.resolve(window.JSZip) : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; sc.onload = () => ok(window.JSZip); sc.onerror = () => no(new Error('jszip')); document.head.appendChild(sc); });
+}
 window.exportPitchToPPTX = async function () {
   try {
     const D = gather(); showLoading(tr('جاري إنشاء العرض...', 'Création de la présentation...', 'Building the deck...'));
     const failed = await translateD(D);
     const p = buildPptx(PptxGenJS, D);
-    await p.writeFile({ fileName: (v('projName') || 'Project') + '_PitchDeck.pptx' });
+    const name = (v('projName') || 'Project') + '_PitchDeck.pptx';
+    try {
+      const JS = await loadJSZip(), buf = await p.write({ outputType: 'arraybuffer' }), out = await animatePptx(JS, buf, D.lang === 'ar');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    } catch (e) { console.warn('animation skipped', e); await p.writeFile({ fileName: name }); }
     toast(failed ? '⚠️ ' + tr('تعذرت ترجمة بعض النصوص (حاول مرة أخرى)', 'Certains textes n’ont pas été traduits', 'Some texts could not be translated') : '✅ ' + tr('تم تصدير العرض', 'Présentation exportée', 'Deck exported'), failed ? 'warning' : 'success', 5000);
   } catch (e) { console.error(e); toast('PPTX: ' + e.message, 'error', 6000); } finally { hideLoading(); }
 };
@@ -4409,7 +4450,7 @@ function panel() {
   p.innerHTML = '<h2>🎯 بيانات إضافية للعرض (اختياري)</h2><div class="grid">' + DK.map(x => '<div><label>' + x[1] + '</label><input data-dk="' + x[0] + '" value="' + esc(me[x[0]] || '') + '"></div>').join('') + '</div><p style="font-size:12px;color:var(--muted)">باقي المعلومات (الفريق، المشرفون، المشكلة، الحل، السوق، BMC...) تُؤخذ تلقائياً من تبويباتك السابقة. الحقول الفارغة لا تظهر في الشرائح.</p>';
 }
 const _st = window.showTab;
-window.showTab = function (id) { _st(id); if (id === 'tab15') { panel(); refreshDeck(); if (typeof renderPitchPreview === 'function') renderPitchPreview(); ['btn_pptx', 'btn_canva'].forEach(x => { if ($(x)) $(x).style.display = 'inline-block'; }); } };
+window.showTab = function (id) { _st(id); if (id === 'tab1') syncTag(); if (id === 'tab15') { panel(); refreshDeck(); if (typeof renderPitchPreview === 'function') renderPitchPreview(); ['btn_pptx', 'btn_canva'].forEach(x => { if ($(x)) $(x).style.display = 'inline-block'; }); } };
 
 /* ═════════ 4) الدليل بشكل دليل القرار 1275 ═════════ */
 const FR_HEAD = 'Guide du projet pour obtenir un Diplôme/ Startup dans le cadre de l\'Arrêté Ministériel 1275';
@@ -4447,7 +4488,16 @@ async function guideParts() {
   const S = window.FSX.docSections('memoir'), me = st().memoir, lang = L, D = gather();
   let failed = await translateD(D);
   const T = async sec => { if (!sec) return sec; const r = await trHtml(sec.b, lang); failed = failed || r.failed; return { h: sec.h, b: r.html }; };
-  const card = await T(S[1]), axes = []; for (const a of S.slice(2, 8)) axes.push(await T(a));
+  const med = secOfMedia(), M = window.FSX.model();
+  const cap = c => (c ? '<div style="font-size:10px;color:#666;margin-top:2px">' + esc(c) + '</div>' : '');
+  const hero = m => '<div style="text-align:center;margin:0 0 12px"><img src="' + m.d + '" width="640" style="width:100%;max-height:250px;object-fit:cover;border-radius:8px">' + cap(m.cap) + '</div>';
+  const gal = list => (list.length ? '<table style="border:0;width:100%;margin-top:8px"><tr>' + list.map((m, i) => (i && i % 2 === 0 ? '</tr><tr>' : '') + '<td style="border:0;width:50%;padding:4px;vertical-align:top;text-align:center"><img src="' + m.d + '" width="300" style="width:100%;max-height:210px;object-fit:contain">' + cap(m.cap) + '</td>').join('') + '</tr></table>' : '');
+  const fig = (d, c) => '<div style="text-align:center;margin:10px 0"><img src="' + d + '" width="560" style="width:92%"><div style="font-size:11px;color:#444">' + esc(c) + '</div></div>';
+  const wrapAx = (i, b) => { const list = (med[SEC_KEYS[i]] || []).slice(), h = list.shift(); let top = h ? hero(h) : '', bot = gal(list);
+    if (i === 4 && M.hasData) bot += fig(chartRev(M), tr('تطور رقم الأعمال والنتيجة الصافية خلال 5 سنوات (دج)', 'Évolution du CA et du résultat net sur 5 ans (DZD)', 'Revenue and net result over 5 years (DZD)'));
+    if (i === 2 && D.tam > 0) bot += fig(chartFunnel(D), tr('حجم السوق: TAM / SAM / SOM', 'Taille du marché : TAM / SAM / SOM', 'Market size: TAM / SAM / SOM'));
+    return top + b + bot; };
+  const card = await T({ h: S[1].h, b: S[1].b + gal((med.team || []).slice(0, 4)) }), axes = []; for (let i = 0; i < 6; i++) axes.push(await T({ h: S[2 + i].h, b: wrapAx(i, S[2 + i].b) }));
   const annex = await T(S[8]);
   return { S, me, D, card, axes, annex, failed };
 }
@@ -4538,6 +4588,7 @@ async function guideWord() {
       body += br + pageImg(loc) + br + head + '<h2 class="ax">' + a.h + '</h2>' + a.b;
     }
     if (P.annex) body += br + head + '<h2 class="ax">' + P.annex.h + '</h2>' + P.annex.b;
+    body = body.replace(/src="(data:image\/[a-z]+;base64,[^"]+)"/g, (m, d) => 'src="' + addImg(d) + '"');
     const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>' + css + '</style></head><body dir="' + dirNow() + '"><div class="Section1">' + body + '<p style="font-size:8pt;color:#555;border-top:2px solid #0a8f5b">' + FR_FOOT + '</p></div></body></html>';
     const bd = '----=_NextPart_FS' + Date.now(), b64 = x => btoa(unescape(encodeURIComponent(x))), wrap = x => x.replace(/.{1,76}/g, '$&\r\n');
     let mime = 'MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="' + bd + '"; type="text/html"\r\n\r\n--' + bd + '\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/fs/doc.htm\r\n\r\n' + wrap(b64(html)) + '\r\n';
@@ -4548,6 +4599,184 @@ async function guideWord() {
     toast(P.failed ? '⚠️ ' + tr('تعذرت ترجمة بعض النصوص', 'Certains textes n’ont pas été traduits', 'Some texts could not be translated') : '✅ Word', P.failed ? 'warning' : 'success', 5000);
   } catch (e) { console.error(e); toast('Word: ' + e.message, 'error', 6000); } finally { hideLoading(); }
 }
+/* ═════════ الوسائط: صور المستخدم + الروابط + صور الذكاء الاصطناعي + رسوم بيانية ═════════ */
+const cur = () => (L === 'ar' ? ' دج' : ' DZD');
+const SEC_KEYS = ['idea', 'innov', 'market', 'prod', 'fin', 'proto', 'team'];
+const SEC_LBL = () => ({ idea: tr('الفكرة والمشكلة (محور 1)', 'Idée et problème (axe 1)', 'Idea (axis 1)'), innov: tr('الابتكار (محور 2)', 'Innovation (axe 2)', 'Innovation (axis 2)'), market: tr('السوق (محور 3)', 'Marché (axe 3)', 'Market (axis 3)'), prod: tr('الإنتاج والتنظيم (محور 4)', 'Production (axe 4)', 'Production (axis 4)'), fin: tr('المالية (محور 5)', 'Finance (axe 5)', 'Finance (axis 5)'), proto: tr('النموذج الأولي (محور 6)', 'Prototype (axe 6)', 'Prototype (axis 6)'), team: tr('الفريق', 'Équipe', 'Team') });
+const KW = { proto: /نموذج|prototype|جهاز|device|تطبيق|app|منصة|platform|واجهة|interface|شاشة|screen/i, team: /فريق|team|طلبة|students|équipe|equipe/i, market: /سوق|market|marché|زبون|client|customer/i, prod: /إنتاج|production|مصنع|ورشة|workshop|تصنيع/i, innov: /ابتكار|innov/i, idea: /فكرة|مشكلة|problem|idea|idée/i, fin: /مالي|finance|chart|رسم/i };
+const mediaList = () => { const g = st().guide; if (!Array.isArray(g.media)) g.media = []; return g.media; };
+const blobToData = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(null); f.readAsDataURL(b); });
+function shrinkData(du, maxW, q) {
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => { const k = Math.min(1, maxW / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', q || .78)); };
+    im.onerror = () => res(null); im.src = du;
+  });
+}
+async function fetchBlob(url, ms) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 25000);
+  try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error(r.status); const b = await r.blob(); if (!/image/.test(b.type)) throw new Error('not image'); return b; } finally { clearTimeout(t); }
+}
+/* يجرب الرابط مباشرة ثم عبر وسيط يسمح بالـ CORS */
+async function urlToData(u, ms) {
+  for (const x of [u, 'https://images.weserv.nl/?output=jpg&w=900&url=' + encodeURIComponent(u)]) {
+    try { const d = await shrinkData(await blobToData(await fetchBlob(x, ms)), 900, .78); if (d) return d; } catch (e) {}
+  }
+  return null;
+}
+async function linkImages(url) {
+  const out = [];
+  try {
+    const r = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(url) + '&screenshot=true&meta=true'); const j = await r.json(), d = j.data || {};
+    for (const u of [d.screenshot && d.screenshot.url, d.image && d.image.url, d.logo && d.logo.url].filter(Boolean)) { const x = await urlToData(u, 20000); if (x) out.push(x); }
+  } catch (e) {}
+  if (!out.length) { const x = await urlToData('https://image.thum.io/get/width/900/' + url, 30000); if (x) out.push(x); }
+  return out;
+}
+const ICON = { idea: '💡', innov: '🚀', market: '📊', prod: '⚙️', fin: '💰', proto: '🧪', team: '👥' };
+const PAL = { idea: ['#1e3a5f', '#2b6cb0'], innov: ['#6b46c1', '#3182ce'], market: ['#0f766e', '#2b6cb0'], prod: ['#9c4221', '#d69e2e'], fin: ['#276749', '#2b6cb0'], proto: ['#2c5282', '#0f9d8a'], team: ['#744210', '#0f9d8a'] };
+function illus(key, label) {
+  const c = document.createElement('canvas'); c.width = 900; c.height = 360; const x = c.getContext('2d'), p = PAL[key] || PAL.idea;
+  const g = x.createLinearGradient(0, 0, 900, 360); g.addColorStop(0, p[0]); g.addColorStop(1, p[1]); x.fillStyle = g; x.fillRect(0, 0, 900, 360);
+  x.fillStyle = 'rgba(255,255,255,.08)'; [[760, 60, 170], [820, 300, 120], [90, 330, 110]].forEach(o => { x.beginPath(); x.arc(o[0], o[1], o[2], 0, 7); x.fill(); });
+  x.font = '130px Arial'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText(ICON[key] || '✦', 70, 160);
+  x.font = 'bold 40px Arial'; x.textAlign = 'left'; x.direction = hasAr(label) ? 'rtl' : 'ltr'; x.textAlign = hasAr(label) ? 'right' : 'left';
+  x.fillText(String(label).slice(0, 46), hasAr(label) ? 860 : 260, 290);
+  return c.toDataURL('image/jpeg', .85);
+}
+function secOfMedia() {
+  const out = {}; SEC_KEYS.forEach(k => { out[k] = []; }); const auto = [];
+  mediaList().forEach(m => { let s = m.sec; if (!s || s === 'auto') s = Object.keys(KW).find(k => KW[k].test(m.cap || '')) || null; if (s && out[s]) out[s].push(m); else auto.push(m); });
+  const order = ['proto', 'idea', 'prod', 'market', 'innov', 'team'];
+  auto.forEach(m => { let b = order[0]; order.forEach(o => { if (out[o].length < out[b].length) b = o; }); out[b].push(m); });
+  (st().guide.photos || []).forEach(p => out.proto.push({ d: p, cap: '' }));
+  return out;
+}
+/* رسوم بيانية حقيقية من الأرقام */
+const kfmt = n => (Math.abs(n) >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : Math.abs(n) >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n)));
+function chartRev(M) {
+  const c = document.createElement('canvas'); c.width = 900; c.height = 380; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 380);
+  const ys = M.years, mx = Math.max(1, ...ys.map(y => Math.max(y.ca, Math.abs(y.net)))), mn = Math.min(0, ...ys.map(y => y.net)), rg = mx - mn, base = 300, top = 40, hh = base - top;
+  const Y = v => base - (v - mn) / rg * hh;
+  x.strokeStyle = '#e2e8f0'; x.fillStyle = '#718096'; x.font = '14px Arial'; x.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) { const v = mn + rg * i / 4, yy = Y(v); x.beginPath(); x.moveTo(80, yy); x.lineTo(880, yy); x.stroke(); x.fillText(kfmt(v), 72, yy + 4); }
+  const bw = 46, gap = 160;
+  ys.forEach((y, i) => { const x0 = 120 + i * gap;
+    x.fillStyle = '#2b6cb0'; x.fillRect(x0, Y(y.ca), bw, base - Y(y.ca)); x.fillStyle = y.net >= 0 ? '#0f9d8a' : '#c53030'; x.fillRect(x0 + bw + 6, Math.min(Y(y.net), Y(0)), bw, Math.abs(Y(y.net) - Y(0)));
+    x.fillStyle = '#1a202c'; x.font = 'bold 13px Arial'; x.textAlign = 'center'; x.fillText(kfmt(y.ca), x0 + bw / 2, Y(y.ca) - 6); x.fillText(kfmt(y.net), x0 + bw * 1.5 + 6, Math.min(Y(y.net), Y(0)) - 6);
+    x.fillStyle = '#4a5568'; x.font = '15px Arial'; x.fillText('N+' + (i + 1), x0 + bw + 3, 328); });
+  x.fillStyle = '#2b6cb0'; x.fillRect(250, 352, 14, 14); x.fillStyle = '#1a202c'; x.textAlign = 'left'; x.font = '14px Arial'; x.fillText(tr('رقم الأعمال', 'Chiffre d’affaires', 'Revenue'), 270, 364);
+  x.fillStyle = '#0f9d8a'; x.fillRect(470, 352, 14, 14); x.fillStyle = '#1a202c'; x.fillText(tr('النتيجة الصافية', 'Résultat net', 'Net result'), 490, 364);
+  return c.toDataURL('image/jpeg', .9);
+}
+function chartFunnel(z) {
+  const c = document.createElement('canvas'); c.width = 900; c.height = 260; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 260);
+  [['TAM', z.tam, '#2b6cb0'], ['SAM', z.sam, '#0f9d8a'], ['SOM', z.som, '#d69e2e']].forEach((r, i) => { const w = Math.max(40, 700 * (r[1] / (z.tam || 1))), y = 20 + i * 76; x.fillStyle = r[2]; x.fillRect(100, y, w, 52); x.fillStyle = '#1a202c'; x.font = 'bold 20px Arial'; x.textAlign = 'right'; x.fillText(r[0], 90, y + 33); x.textAlign = 'left'; x.font = '17px Arial'; x.fillText(fm(r[1]) + ' DZD', 100 + w + 10, y + 33); });
+  return c.toDataURL('image/jpeg', .9);
+}
+/* ───── واجهة بطاقة الصور والروابط داخل تبويب «معلومات» ───── */
+function mediaCard() {
+  const t1 = $('tab1'); if (!t1) return null;
+  let c = $('fx-media');
+  if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'fx-media'; const first = t1.querySelector('.card'); if (first) first.after(c); else t1.appendChild(c); wireMedia(c); }
+  return c;
+}
+function renderMedia() {
+  const c = mediaCard(); if (!c) return;
+  const me = st().memoir, g = st().guide, lbl = SEC_LBL();
+  const li = (k, label, val) => '<div><label>' + label + '</label><input data-ml="' + k + '" value="' + esc(val || '') + '" placeholder="https://..."></div>';
+  c.innerHTML = '<h2>🖼️ ' + tr('الشعار والصور والروابط', 'Logo, images et liens', 'Logo, images and links') + '</h2>' +
+    '<h3>' + tr('شعار المشروع', 'Logo du projet', 'Project logo') + '</h3><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><input type="file" accept="image/*" data-logo="1" style="max-width:320px">' + (logoBase64 ? '<img src="' + logoBase64 + '" style="max-height:64px;border:1px solid var(--b);border-radius:8px;padding:4px"><button type="button" class="btn btn-danger" data-md="logoclear">🗑</button>' : '') + '</div>' +
+    '<h3>' + tr('الروابط', 'Liens', 'Links') + '</h3><div class="grid">' + li('dk_l1', tr('رابط الواجهة / التطبيق', 'Lien de l’interface', 'Interface link'), me.dk_l1) + li('dk_l2', tr('رابط المنصة / الموقع', 'Lien de la plateforme', 'Platform link'), me.dk_l2) + li('video', tr('رابط فيديو النموذج الأولي', 'Lien vidéo', 'Prototype video'), g.video) + '</div>' +
+    '<div style="margin-top:8px"><label>' + tr('روابط أخرى (رابط في كل سطر)', 'Autres liens (un par ligne)', 'Other links (one per line)') + '</label><textarea rows="2" data-ml="links">' + esc(g.links || '') + '</textarea></div>' +
+    '<div class="toolbar"><button type="button" class="btn btn-ai" data-md="links">🔗 ' + tr('جلب صور من الروابط', 'Récupérer les images des liens', 'Fetch images from links') + '</button><button type="button" class="btn btn-ai" data-md="ai">🎨 ' + tr('توليد صور بالذكاء الاصطناعي حسب العناوين', 'Générer des images IA par section', 'Generate AI images per section') + '</button></div>' +
+    '<h3>' + tr('صور المشروع', 'Images du projet', 'Project images') + '</h3><input type="file" accept="image/*" multiple data-up="1"><p style="font-size:12px;color:var(--muted)">' + tr('ارفع صوراً (نموذج أولي، فريق، ورشة، شاشات...) واكتب وصفاً قصيراً: المنصة توزعها تلقائياً على محاور الدليل وشرائح العرض، أو اختر المكان بنفسك.', 'Ajoutez vos images avec une légende : elles sont placées automatiquement dans le guide et la présentation.', 'Upload images with a short caption: they are placed automatically in the guide and deck, or choose the place yourself.') + '</p>' +
+    '<div id="fx-gal">' + mediaList().map((m, i) => '<div class="row-item" style="grid-template-columns:90px 1fr 1fr 40px;align-items:center"><img src="' + m.d + '" style="width:80px;height:56px;object-fit:cover;border-radius:6px"><input data-mc="' + i + '" value="' + esc(m.cap || '') + '" placeholder="' + tr('وصف الصورة', 'Légende', 'Caption') + '"><select data-ms="' + i + '"><option value="auto">' + tr('تلقائي', 'Auto', 'Auto') + '</option>' + SEC_KEYS.map(k => '<option value="' + k + '"' + (m.sec === k ? ' selected' : '') + '>' + lbl[k] + '</option>').join('') + '</select><button type="button" data-mdel="' + i + '">×</button></div>').join('') + '</div>';
+}
+async function addFiles(files) {
+  for (const f of Array.from(files).slice(0, 12)) { const d = await shrinkData(await blobToData(f), 1000, .8); if (d) mediaList().push({ id: Date.now() + Math.random(), d, cap: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), sec: 'auto', src: 'upload' }); }
+  while (mediaList().length > 16) mediaList().shift();
+  renderMedia(); triggerAutoSave();
+}
+async function fetchLinks() {
+  const me = st().memoir, g = st().guide, urls = [[me.dk_l1, 'proto'], [me.dk_l2, 'proto']].concat(String(g.links || '').split('\n').map(x => [x.trim(), 'auto'])).filter(x => /^https?:\/\//i.test(x[0] || ''));
+  if (!urls.length) return toast(tr('اكتب رابطاً صحيحاً يبدأ بـ https://', 'Saisissez un lien valide (https://)', 'Enter a valid https:// link'), 'warning');
+  let n = 0;
+  for (const [u, sec] of urls) {
+    showLoading('🔗 ' + u.slice(0, 50));
+    const imgs = await linkImages(u);
+    imgs.slice(0, 2).forEach((d, i) => { mediaList().push({ id: Date.now() + Math.random(), d, cap: (new URL(u)).hostname + (i ? ' (2)' : ''), sec, src: 'link' }); n++; });
+  }
+  hideLoading(); renderMedia(); triggerAutoSave();
+  toast(n ? '✅ ' + tr('تمت إضافة ' + n + ' صورة من الروابط', n + ' image(s) ajoutée(s)', n + ' image(s) added') : '⚠️ ' + tr('تعذر جلب صور (الموقع يمنع الوصول أو لا يوجد اتصال)', 'Impossible de récupérer des images', 'Could not fetch images'), n ? 'success' : 'warning', 6000);
+}
+async function genAIImages() {
+  const D = gather();
+  if (!D.idea) return toast(tr('اكتب فكرة المشروع أولاً', 'Saisissez d’abord l’idée', 'Enter the idea first'), 'warning');
+  const keys = ['idea', 'innov', 'market', 'prod', 'fin', 'proto'];
+  showLoading('🎨 ' + tr('جاري تجهيز الصور...', 'Préparation des images...', 'Preparing images...'));
+  let prompts = {};
+  const r = await callAI('Return ONLY a valid JSON object with keys ' + keys.join(', ') + '. Each value is a short English prompt (max 25 words) describing a realistic, professional, clean illustration (no text, no logos) for that section of a student startup project. Sections: idea = the problem and users, innov = the innovative technology, market = target customers, prod = production or service delivery process, fin = business growth and finance concept, proto = the prototype/product itself. Project: ' + D.name + '. Sector: ' + D.sector + '. Idea: ' + D.idea.slice(0, 300));
+  try { prompts = JSON.parse(r.slice(r.indexOf('{'), r.lastIndexOf('}') + 1)); } catch (e) {}
+  const lbl = SEC_LBL(); let ok = 0;
+  for (const k of keys) {
+    showLoading('🎨 ' + lbl[k]);
+    const p = (prompts[k] || (D.name + ', ' + D.sector + ', ' + k)) + ', professional, clean, high quality, no text';
+    let d = await urlToData('https://image.pollinations.ai/prompt/' + encodeURIComponent(p) + '?width=900&height=500&nologo=true&seed=' + Math.floor(Math.random() * 1e6), 45000), src = 'ai';
+    if (d) ok++; else { d = illus(k, lbl[k].replace(/\s*\(.*\)/, '')); src = 'illus'; }
+    st().guide.media = mediaList().filter(m => !(m.sec === k && (m.src === 'ai' || m.src === 'illus')));
+    mediaList().push({ id: Date.now() + Math.random(), d, cap: lbl[k].replace(/\s*\(.*\)/, ''), sec: k, src });
+  }
+  hideLoading(); renderMedia(); triggerAutoSave();
+  toast(ok ? '✅ ' + tr(ok + ' صور بالذكاء الاصطناعي', ok + ' image(s) IA', ok + ' AI image(s)') : 'ℹ️ ' + tr('تعذر الوصول لمولّد الصور، وُضعت رسوم توضيحية بدلاً منها', 'Générateur d’images indisponible : illustrations ajoutées', 'Image generator unavailable: illustrations added'), ok ? 'success' : 'info', 7000);
+}
+function wireMedia(c) {
+  c.addEventListener('input', e => { const t = e.target, d = t.dataset;
+    if (d.ml) { const k = d.ml; if (k === 'dk_l1' || k === 'dk_l2') st().memoir[k] = t.value; else st().guide[k] = t.value; triggerAutoSave(); }
+    if (d.mc !== undefined) { mediaList()[d.mc].cap = t.value; triggerAutoSave(); } });
+  c.addEventListener('change', async e => { const t = e.target, d = t.dataset;
+    if (d.ms !== undefined) { mediaList()[d.ms].sec = t.value; triggerAutoSave(); }
+    if (d.up) { await addFiles(t.files); t.value = ''; }
+    if (d.logo && t.files[0]) { const du = await shrinkData(await blobToData(t.files[0]), 500, .9); if (du) { logoBase64 = du; try { localStorage.setItem(LOGO_KEY, du); } catch (x) {} const p = $('logoPreview'), im = $('logoImg'); if (p && im) { p.style.display = 'block'; im.src = du; } renderMedia(); triggerAutoSave(); } } });
+  c.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.mdel !== undefined) { mediaList().splice(+d.mdel, 1); renderMedia(); triggerAutoSave(); }
+    if (d.md === 'links') fetchLinks();
+    if (d.md === 'ai') genAIImages();
+    if (d.md === 'logoclear') { logoBase64 = null; try { localStorage.removeItem(LOGO_KEY); } catch (x) {} const p = $('logoPreview'); if (p) p.style.display = 'none'; renderMedia(); triggerAutoSave(); } });
+}
+const _rs2 = window.restoreState; window.restoreState = function (d) { _rs2(d); renderMedia(); syncTag(); };
+const _ca2 = window.clearAllData; window.clearAllData = function () { _ca2(); renderMedia(); syncTag(); };
+renderMedia();
+/* خانة الشعار النصي (Slogan) في تبويب معلومات */
+function syncTag() {
+  const t1 = $('tab1'); if (!t1) return;
+  let box = $('fx-tag-wrap');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'fx-tag-wrap'; box.style.marginTop = '12px';
+    box.innerHTML = '<label>✨ ' + tr('الشعار النصي للمشروع (Slogan)', 'Slogan du projet', 'Project slogan') + '</label><input type="text" id="fx-tag" maxlength="90" placeholder="' + tr('مثال: الحضور الذكي، بثقة', 'Ex : Simple, rapide, fiable', 'e.g. Smart attendance, with confidence') + '">';
+    const anchor = $('projSector') ? $('projSector').closest('.grid') : null; const host = anchor || t1.querySelector('.card');
+    if (anchor) anchor.after(box); else host.appendChild(box);
+    $('fx-tag').addEventListener('input', e => { st().memoir.dk_tag = e.target.value; triggerAutoSave(); });
+  }
+  const i = $('fx-tag'); if (i && document.activeElement !== i) i.value = st().memoir.dk_tag || '';
+}
+syncTag();
+/* مبالغ BMC الحقيقية */
+function bmcAmounts() {
+  const M = window.FSX.model(); if (!M.hasData) return null;
+  const y = M.years, T = (a, f, e) => TL(L, e, f, a);
+  return {
+    rev: [1, 3, 5].map(k => '💰 ' + T('الإيرادات السنة ', 'CA année ', 'Revenue year ') + k + ' : ' + fm(y[k - 1].ca) + cur()),
+    cost: ['💰 ' + T('الاستثمارات الأولية : ', 'Investissements initiaux : ', 'Initial investment: ') + fm(M.capex) + cur(), '💰 ' + T('التكاليف السنوية (السنة 1) : ', 'Charges annuelles (an 1) : ', 'Annual costs (year 1): ') + fm(y[0].materials + y[0].wages + y[0].social + y[0].other) + cur(), '💰 ' + T('تكلفة الوحدة : ', 'Coût unitaire : ', 'Unit cost: ') + fm(M.unitCost) + cur()]
+  };
+}
+function insertAmounts() {
+  const A = bmcAmounts(); if (!A) return toast(tr('أكمل الجداول المالية أولاً (المبيعات، السعر، التكاليف)', 'Complétez d’abord les tableaux financiers', 'Complete the financial tables first'), 'warning', 5000);
+  [['bmc8', A.rev], ['bmc9', A.cost]].forEach(([id, lines]) => { const el = $(id); if (!el) return; el.value = el.value.split('\n').filter(x => !x.startsWith('💰')).join('\n').trim() + '\n' + lines.join('\n'); el.value = el.value.trim(); });
+  updateReadiness(); triggerAutoSave(); toast('✅ ' + tr('أُدرجت المبالغ في خانتي الإيرادات والتكاليف', 'Montants insérés dans Revenus et Coûts', 'Amounts added to Revenue and Costs'), 'success');
+}
+(function () { const t5 = $('tab5'); if (!t5 || $('bmc-amt-btn')) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'bmc-amt-btn'; b.className = 'btn btn-success'; b.style.marginTop = '12px'; b.textContent = '💰 ' + tr('إدراج المبالغ المالية الحقيقية في الإيرادات والتكاليف', 'Insérer les montants réels (Revenus et Coûts)', 'Insert real amounts into Revenue and Costs'); b.addEventListener('click', insertAmounts); const card = t5.querySelector('.card'); if (card) card.appendChild(b); })();
+
 const cont = document.querySelector('.container');
 cont.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
