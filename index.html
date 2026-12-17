@@ -3772,7 +3772,7 @@ const RULES = () => 'أنت مستشار خبير في المؤسسات النا
   ' الفصحى الرسمية السليمة بلا أخطاء لغوية أو إملائية. قواعد صارمة: (1) كل حقل نصي يجب أن يكون فقرة كاملة بعدد الكلمات المطلوب في القالب، وليس جملة أو جملتين. (2) الأسلوب مقنع ومهني: حجة واضحة، تفاصيل ملموسة خاصة بهذا المشروع، منطق متسلسل، لا عبارات عامة ولا حشو. (3) التزم بفكرة الطالب ومعطياته ولا تغيّرها، وحافظ على الاتساق بين الحقول. (4) لا تختلق إحصاءات أو مصادر أو أسماء أشخاص أو شركات أو نتائج استبيانات؛ إن احتجت رقماً فاذكره كفرضية صريحة مثل «تقديرياً» أو «نفترض». (5) الأرقام المالية بالدينار الجزائري، واقعية ومتحفظة ومتسقة: سعر البيع أعلى من تكلفة الوحدة بهامش مقبول، الأجور الشهرية واقعية (الحد الأدنى للأجر في الجزائر 20000 دج) وتشمل أجر الطلبة المؤسسين، والاستثمارات تغطي ما يحتاجه المشروع فعلاً. (6) أجب بـ JSON صالح فقط دون أي شرح أو علامات ```، بنفس مفاتيح القالب، واستبدل نصوص الوصف داخل القالب بمحتوى حقيقي (لا تنسخ التعليمات).';
 const AI_SECTIONS = () => {
   const P = AI_PARTS(), mg = (...ix) => ix.map(i => P[i][2]).reduce((a, b) => a.replace(/}\s*$/, ',') + b.replace(/^\s*{/, ''));
-  return [['idea', tr('الفكرة والقيم والأهداف', 'Idée, valeurs et objectifs', 'Idea, values and objectives'), mg(0, 1)], ['market', tr('السوق والتسويق وSWOT', 'Marché, marketing, SWOT', 'Market, marketing, SWOT'), mg(2, 3)], ['ops', tr('الإنتاج ونموذج العمل والمالية', 'Production, modèle et finances', 'Operations, model and finance'), mg(4, 5, 6)]];
+  return [['idea', tr('الفكرة والقيم والأهداف', 'Idée, valeurs et objectifs', 'Idea, values and objectives'), mg(0, 1)], ['market', tr('السوق والتسويق وSWOT', 'Marché, marketing, SWOT', 'Market, marketing, SWOT'), mg(2, 3)], ['ops', tr('الإنتاج والتنظيم والمالية', 'Production, organisation et finances', 'Operations and finance'), mg(4, 6)], ['ops2', tr('نموذج العمل والرزنامة', 'Modèle d’affaires et calendrier', 'Business model and schedule'), mg(5)]];
 };
 const promptFor = sec => RULES() + '\n\nمعلومات المشروع:\n' + baseInfo() + '\n\nالقالب:\n' + sec[2];
 const fullPrompt = () => RULES() + '\n\nمعلومات المشروع:\n' + baseInfo() + '\n\nأرجع كائناً واحداً بهذه المفاتيح: ' + AI_SECTIONS().map(s => '"' + s[0] + '": ' + s[2]).join(' , ');
@@ -4454,7 +4454,22 @@ async function trHtml(html, lang) {
 }
 const tr = (a, f, e) => (L === 'fr' ? f : L === 'en' ? e : a);
 const _callAI = window.callAI;
-const GK = 'finstart_gemini_key', GMK = 'finstart_gemini_model', GEM_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+const GK = 'finstart_gemini_key', GMK = 'finstart_gemini_model', GML = 'finstart_gemini_models', GEM_DEFAULT = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+const cachedModels = () => { try { const c = JSON.parse(localStorage.getItem(GML) || 'null'); return c && c.m && c.m.length ? c.m : GEM_DEFAULT; } catch (e) { return GEM_DEFAULT; } };
+async function modelOrder(key, pick) {
+  let ms = null;
+  try { const c = JSON.parse(localStorage.getItem(GML) || 'null'); if (c && c.k === key.slice(-6) && Date.now() - c.t < 6 * 3600e3) ms = c.m; } catch (e) {}
+  if (!ms) {
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(key)), j = await r.json(), ver = x => parseFloat((/gemini-(\d+(?:\.\d+)?)/.exec(x) || [0, 0])[1]);
+      ms = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', '')).filter(n => /^gemini-[\d.]+-flash(-lite)?(-preview[\w-]*)?$/.test(n) && !/image|tts|live|audio|embedding|thinking|exp/.test(n))
+        .sort((a, b) => ver(b) - ver(a) || (/lite/.test(a) ? 1 : 0) - (/lite/.test(b) ? 1 : 0) || (/preview/.test(a) ? 1 : 0) - (/preview/.test(b) ? 1 : 0)).slice(0, 6);
+      if (ms.length) localStorage.setItem(GML, JSON.stringify({ k: key.slice(-6), t: Date.now(), m: ms })); else ms = null;
+    } catch (e) {}
+  }
+  ms = ms || GEM_DEFAULT;
+  return (pick && pick !== 'auto' ? [pick] : []).concat(ms.filter(m => m !== pick));
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function localPrompt(prompt, type, sector) {
   const lang = ({ ar: 'Arabic', fr: 'French', en: 'English' })[L] || 'Arabic';
@@ -4465,12 +4480,13 @@ function localPrompt(prompt, type, sector) {
 }
 async function geminiDirect(prompt, type, sector) {
   const key = localStorage.getItem(GK), pick = localStorage.getItem(GMK);
-  const models = (pick && pick !== 'auto' ? [pick] : []).concat(GEM_MODELS.filter(m => m !== pick));
+  const models = await modelOrder(key, pick), tried = [];
   let last = '';
   for (const m of models) {
     for (let t = 0; t < 2; t++) {
       const body = { contents: [{ parts: [{ text: localPrompt(prompt, type, sector) }] }], generationConfig: { temperature: 0.7, maxOutputTokens: 8192 } };
       if (type === 'competitors') body.tools = [{ google_search: {} }];
+      tried.indexOf(m) < 0 && tried.push(m);
       let res; try { res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch (e) { last = e.message; break; }
       const j = await res.json().catch(() => ({}));
       if (res.ok) { const txt = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join(''); if (txt) return txt; last = 'empty'; break; }
@@ -4479,7 +4495,7 @@ async function geminiDirect(prompt, type, sector) {
       break;
     }
   }
-  return '❌ ' + tr('خطأ في الاتصال بالذكاء الاصطناعي: ', 'Erreur IA : ', 'AI error: ') + last;
+  return '❌ ' + tr('خطأ في الاتصال بالذكاء الاصطناعي: ', 'Erreur IA : ', 'AI error: ') + last + (tried.length ? ' [' + tried.join(', ') + ']' : '');
 }
 function quotaMsg(r) {
   const m = /retry in\s*(?:(\d+)h)?\s*(?:(\d+)m)?/i.exec(r), h = m && m[1] ? m[1] : '';
@@ -4487,9 +4503,18 @@ function quotaMsg(r) {
     'Quota gratuit quotidien du serveur épuisé' + (h ? ' (renouvelé dans ~' + h + ' h)' : '') + '. Solution : ajoutez votre propre clé Gemini gratuite (onglet « Infos » → « Paramètres IA », aistudio.google.com/apikey) ou utilisez le mode manuel. quota',
     'The server’s free daily AI quota is used up' + (h ? ' (resets in ~' + h + ' h)' : '') + '. Quick fix: add your own free Gemini key (Info tab → AI settings, aistudio.google.com/apikey) or use the manual mode. quota');
 }
-window.callAI = async function (prompt, type, sector) {
+function cleanJson(r, type) {
+  const arr = type === 'competitors', o = arr ? '[' : '{', c = arr ? ']' : '}';
+  const a = r.indexOf(o), b = r.lastIndexOf(c); if (a < 0 || b < a) return null;
+  try {
+    let j = JSON.parse(r.slice(a, b + 1));
+    if (type === 'bmc') { const out = {}; Object.keys(j).forEach(k => { const v = j[k]; out[k] = Array.isArray(v) ? v.map(x => (typeof x === 'object' ? Object.values(x).join(' — ') : String(x))).join('\n') : (v && typeof v === 'object') ? Object.values(v).join('\n') : String(v == null ? '' : v); }); j = out; }
+    return JSON.stringify(j);
+  } catch (e) { return null; }
+}
+const rawCall = async function (prompt, type, sector) {
   if (localStorage.getItem(GK)) return geminiDirect(prompt, type, sector);
-  const TEMP = /high demand|overload|503|UNAVAILABLE|try again later/i, QUOTA = /exceeded your current quota|per day|PerDay|RESOURCE_EXHAUSTED/i;
+  const TEMP = /high demand|overload|503|UNAVAILABLE|try again later|تأخر في الرد|timed? ?out|timeout/i, QUOTA = /exceeded your current quota|per day|PerDay|RESOURCE_EXHAUSTED/i;
   let r;
   for (let n = 0; n < 6; n++) {
     r = await _callAI(prompt, type, sector);
@@ -4498,11 +4523,34 @@ window.callAI = async function (prompt, type, sector) {
     if (!TEMP.test(r)) return r;
     const el = $('fx-log');
     if (el) { el.style.display = 'block'; el.textContent = '⏳ ' + tr('خوادم Google مشغولة حالياً، إعادة المحاولة تلقائياً', 'Serveurs surchargés, nouvel essai automatique', 'Servers busy, retrying automatically') + ' (' + (n + 1) + '/6)...'; }
+    if (/تأخر في الرد|timed? ?out|timeout/i.test(r) && n >= 2) break;
     await sleep([4, 8, 15, 25, 40, 60][n] * 1000);
   }
   return r;
 };
-function loadJSZip() {
+window.callAI = async function (prompt, type, sector) {
+  let r = await rawCall(prompt, type, sector);
+  if (['bmc', 'swot', 'competitors'].includes(type) && !/^❌/.test(r)) {
+    let c = cleanJson(r, type);
+    if (!c) { r = await rawCall(prompt + '\n\nReturn ONLY the valid JSON, with no text before or after it and no code fences.', type, sector); if (!/^❌/.test(r)) c = cleanJson(r, type); }
+    return c || r;
+  }
+  return r;
+};
+window.aiGenerateBMC = async function (event) {
+  const idea = (document.getElementById('projIdea') || {}).value;
+  if (!idea) return toast('اكتب الفكرة أولاً', 'warning');
+  const btn = event ? event.target : null, restore = setButtonLoading(btn, '⏳ جاري التوليد...');
+  const result = await callAI(idea, 'bmc');
+  try {
+    if (/^❌/.test(result)) throw new Error(result.replace(/^❌\s*/, ''));
+    const parsed = JSON.parse(result), keys = ['partners', 'activities', 'value', 'segments', 'channels', 'relations', 'resources', 'revenues', 'costs']; let n = 0;
+    keys.forEach((k, i) => { const el = document.getElementById('bmc' + (i + 1)); if (el && parsed[k]) { el.value = parsed[k]; n++; } });
+    if (!n) throw new Error(tr('لم يُرجع النموذج أي محتوى، أعد المحاولة', 'Réponse vide, réessayez', 'Empty answer, try again'));
+    updateReadiness(); triggerAutoSave(); toast('✅ ' + tr('تم توليد BMC', 'BMC généré', 'BMC generated'), 'success');
+  } catch (e) { toast('❌ ' + (e.message.length > 220 ? e.message.slice(0, 220) + '…' : e.message), 'error', 9000); }
+  restore();
+};function loadJSZip() {
   return window.JSZip ? Promise.resolve(window.JSZip) : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; sc.onload = () => ok(window.JSZip); sc.onerror = () => no(new Error('jszip')); document.head.appendChild(sc); });
 }
 window.exportPitchToPPTX = async function () {
@@ -4843,7 +4891,7 @@ function aiCardRender() {
   }
   const key = localStorage.getItem(GK) || '', mod = localStorage.getItem(GMK) || 'auto';
   c.innerHTML = '<h2>🤖 ' + tr('إعدادات الذكاء الاصطناعي', 'Paramètres IA', 'AI settings') + '</h2><p style="font-size:12px;color:var(--muted)">' + tr('حصة الخادم المجانية محدودة (نحو 20 طلباً في اليوم) وقد تنتهي. أنشئ مفتاح Gemini مجانياً من aistudio.google.com/apikey وألصقه هنا لتحصل على حصة أكبر مع تبديل تلقائي بين النماذج. يُحفظ في متصفحك فقط ويُرسل إلى Google مباشرة.', 'Le quota gratuit du serveur est limité. Créez une clé Gemini gratuite (aistudio.google.com/apikey) et collez-la ici ; elle reste dans votre navigateur.', 'The server’s free quota is limited. Create a free Gemini key at aistudio.google.com/apikey and paste it here; it stays in your browser.') + '</p>' +
-    '<div class="grid"><div><label>' + tr('مفتاح Gemini الخاص بك (اختياري)', 'Votre clé Gemini (facultatif)', 'Your Gemini key (optional)') + '</label><input type="password" id="fx-gk" autocomplete="off" value="' + esc(key) + '" placeholder="AIza..."></div><div><label>' + tr('النموذج', 'Modèle', 'Model') + '</label><select id="fx-gm"><option value="auto">' + tr('تلقائي (يبدّل عند امتلاء الحصة)', 'Auto', 'Auto (switches when quota is full)') + '</option>' + GEM_MODELS.map(x => '<option value="' + x + '"' + (mod === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div></div>' +
+    '<div class="grid"><div><label>' + tr('مفتاح Gemini الخاص بك (اختياري)', 'Votre clé Gemini (facultatif)', 'Your Gemini key (optional)') + '</label><input type="password" id="fx-gk" autocomplete="off" value="' + esc(key) + '" placeholder="AIza..."></div><div><label>' + tr('النموذج', 'Modèle', 'Model') + '</label><select id="fx-gm"><option value="auto">' + tr('تلقائي (يبدّل عند امتلاء الحصة)', 'Auto', 'Auto (switches when quota is full)') + '</option>' + cachedModels().map(x => '<option value="' + x + '"' + (mod === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div></div>' +
     '<div class="toolbar"><button type="button" class="btn btn-success" data-ai="save">💾 ' + tr('حفظ', 'Enregistrer', 'Save') + '</button><button type="button" class="btn btn-ai" data-ai="test">🧪 ' + tr('اختبار المفتاح', 'Tester', 'Test key') + '</button><button type="button" class="btn btn-danger" data-ai="del">🗑</button></div><div id="fx-gres" class="result" style="display:none;white-space:pre-wrap"></div>';
 }
 aiCardRender();
