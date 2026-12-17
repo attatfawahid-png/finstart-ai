@@ -4447,7 +4447,8 @@ window.aiGeneratePitchDeck = function () {
 };
 /* ───── محرك الترجمة الكاملة (محتوى المستخدم + العناوين) ───── */
 const LANGNAME = { ar: 'Arabic', fr: 'French', en: 'English' };
-const tcache = new Map();
+const TCK = 'finstart_tr_cache';
+const tcache = new Map((() => { try { return JSON.parse(localStorage.getItem(TCK) || '[]'); } catch (e) { return []; } })());
 const needs = (s, lang) => {
   s = String(s || '').trim(); if (!/\p{L}/u.test(s)) return false;
   if (/^(https?:|www\.|[\w.+-]+@[\w-]+\.)/i.test(s)) return false;
@@ -4457,19 +4458,21 @@ const needs = (s, lang) => {
 const tx = (s, lang) => tcache.get(lang + '|' + s) || s;
 async function trBatch(list, lang) {
   const todo = Array.from(new Set(list)).filter(s => !tcache.has(lang + '|' + s));
-  let failed = false, i = 0;
-  while (i < todo.length) {
-    const chunk = []; let len = 0;
-    while (i < todo.length && chunk.length < 60 && len < 7000) { chunk.push(todo[i]); len += todo[i].length; i++; }
-    showLoading('🌐 ' + tr('جاري الترجمة... ', 'Traduction... ', 'Translating... ') + Math.min(i, todo.length) + '/' + todo.length);
+  const chunks = [];
+  for (let i = 0; i < todo.length;) { const c = []; let len = 0; while (i < todo.length && c.length < 60 && len < 7000) { c.push(todo[i]); len += todo[i].length; i++; } chunks.push(c); }
+  let failed = false, done = 0;
+  const one = async chunk => {
     let out = null;
     for (let t = 0; t < 3 && !out; t++) {
       const r = await callAI('Translate each string of the following JSON array into ' + LANGNAME[lang] + '. Keep numbers, URLs, emails, product names and proper names unchanged. Return ONLY a valid JSON array of strings with the same length and the same order, no explanation.\n' + JSON.stringify(chunk));
       try { const j = JSON.parse(r.slice(r.indexOf('['), r.lastIndexOf(']') + 1)); if (Array.isArray(j) && j.length === chunk.length) out = j.map(String); } catch (e) {}
-      if (!out) await new Promise(res => setTimeout(res, t ? 8000 : 2500));
+      if (!out && t < 2) await new Promise(res => setTimeout(res, t ? 8000 : 2500));
     }
     if (out) chunk.forEach((c, k) => tcache.set(lang + '|' + c, out[k])); else failed = true;
-  }
+    showLoading('🌐 ' + tr('جاري الترجمة... ', 'Traduction... ', 'Translating... ') + (++done) + '/' + chunks.length);
+  };
+  for (let i = 0; i < chunks.length; i += 3) await Promise.all(chunks.slice(i, i + 3).map(one));
+  if (chunks.length) try { localStorage.setItem(TCK, JSON.stringify(Array.from(tcache).slice(-600))); } catch (e) {}
   return failed;
 }
 async function translateD(D) {
@@ -4712,7 +4715,7 @@ async function guidePDF() {
     showLoading(tr('جاري تنسيق الصفحات...', 'Mise en page...', 'Laying out pages...'));
     const cover = (await snap(coverHtml(P.me), 794, 1.3)).toDataURL('image/jpeg', .9);
     const garde = (await snap(gardeFullHtml(P.D), 794, 1.3)).toDataURL('image/jpeg', .92);
-    const render = async (title, body) => slices(await snap(gdWrap('<h2 class="ax">' + title + '</h2>' + body), 680, 1.6));
+    const render = async (title, body) => slices(await snap(gdWrap('<h2 class="ax">' + title + '</h2>' + body), 680, 1.4));
     const cardP = await render(P.card.h, P.card.b);
     const axP = []; for (const a of P.axes) axP.push(await render(a.h, a.b));
     const anP = P.annex ? await render(P.annex.h, P.annex.b) : [];
@@ -4777,7 +4780,7 @@ const SEC_KEYS = ['cover', 'general', 'contact', 'summary', 'team', 'problem', '
 const SEC_LBL = () => ({ cover: tr('الغلاف', 'Couverture', 'Cover'), general: tr('التقديم العام', 'Présentation générale', 'General presentation'), contact: tr('معلومات الاتصال', 'Contact', 'Contact'), summary: tr('ملخص المشروع', 'Résumé', 'Summary'), team: tr('فريق العمل', 'Équipe', 'Team'), problem: tr('المشكلة المستهدفة', 'Problème', 'Problem'), solution: tr('الحل المقترح', 'Solution', 'Solution'), proto: tr('النموذج الأولي', 'Prototype', 'Prototype'), ip: tr('الملكية الفكرية', 'Propriété intellectuelle', 'Intellectual property'), value: tr('القيمة المضافة', 'Valeur ajoutée', 'Added value'), comp: tr('تحليل المنافسة', 'Concurrence', 'Competition'), market: tr('السوق المستهدف', 'Marché cible', 'Target market'), roadmap: tr('خارطة الطريق', 'Feuille de route', 'Roadmap') });
 const KW = { proto: /نموذج|prototype|جهاز|device|واجهة|interface|شاشة|screen/i, team: /فريق|team|طلبة|students|équipe|equipe/i, comp: /منافس|competit|concurren/i, market: /سوق|market|marché|زبون|client|customer/i, ip: /براءة|patent|brevet|ملكية/i, roadmap: /خارطة|roadmap|إنتاج|production|ورشة|workshop/i, value: /ابتكار|innov|قيمة|value|valeur/i, problem: /مشكلة|problem|problème/i, solution: /حل|solution|فكرة|idea/i, contact: /اتصال|contact/i };
 const OLD_SEC = { idea: 'problem', innov: 'value', prod: 'roadmap' };
-const RANK = { upload: 0, link: 1, ai: 2, illus: 3 };
+const RANK = { upload: 0, link: 1, ai: 2, stock: 3, illus: 4 };
 const mediaList = () => { const g = st().guide; if (!Array.isArray(g.media)) g.media = []; return g.media; };
 const blobToData = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(null); f.readAsDataURL(b); });
 function shrinkData(du, maxW, q) {
@@ -4836,16 +4839,19 @@ async function screenshot(u) {
   return d;
 }
 async function linkImages(url, progress) {
-  const out = [], hashes = [];
-  const add = async (d, page) => { if (!d || out.length >= 10) return; const q = await inspect(d); if (!q.ok || hashes.some(h => near(h, q.hash))) return; hashes.push(q.hash); out.push({ d, page }); };
   const first = await readPage(url), pages = [url].concat(innerLinks(url, first.links));
-  for (let i = 0; i < pages.length && out.length < 10; i++) {
-    if (progress) progress(i + 1, pages.length);
-    await add(await screenshot(pages[i]), pages[i]);
-    const info = i ? await readPage(pages[i]) : first;
-    let got = 0;
-    for (const u of Array.from(new Set(info.imgs)).slice(0, 8)) { if (got >= 2) break; const n = out.length; await add(await urlToData(u, 15000), pages[i]); if (out.length > n) got++; }
-  }
+  let done = 0;
+  /* كل الصفحات معاً، ثم التصفية بالترتيب */
+  const found = await Promise.all(pages.map(async (page, i) => {
+    const [shot, info] = await Promise.all([screenshot(page), i ? readPage(page) : first]);
+    const imgs = await Promise.all(Array.from(new Set(info.imgs)).slice(0, 4).map(u => urlToData(u, 12000)));
+    if (progress) progress(++done, pages.length);
+    return { page, shot, imgs: imgs.filter(Boolean) };
+  }));
+  const out = [], hashes = [];
+  const add = async (d, page) => { if (!d || out.length >= 10) return false; const q = await inspect(d); if (!q.ok || hashes.some(h => near(h, q.hash))) return false; hashes.push(q.hash); out.push({ d, page }); return true; };
+  for (const f of found) await add(f.shot, f.page);
+  for (const f of found) { let got = 0; for (const d of f.imgs) if (got < 2 && await add(d, f.page)) got++; }
   return out;
 }
 const ICON = { general: '🏷️', contact: '✉️', summary: '📝', problem: '⚠️', solution: '💡', ip: '🛡️', value: '⭐', comp: '⚔️', roadmap: '🛣️', idea: '💡', innov: '🚀', market: '📊', prod: '⚙️', fin: '💰', proto: '🧪', team: '👥' };
@@ -4864,7 +4870,7 @@ function secOfMedia() {
   mediaList().forEach(m => { let s = OLD_SEC[m.sec] || m.sec; if (!s || s === 'auto') s = Object.keys(KW).find(k => KW[k].test(m.cap || '')) || null; if (s && out[s]) out[s].push(m); else auto.push(m); });
   /* الصور غير المصنفة: فقط في الأقسام التي تصف المشروع نفسه */
   const order = ['proto', 'solution', 'cover', 'general', 'summary', 'value'];
-  auto.forEach(m => { let b = order[0]; order.forEach(o => { if (out[o].filter(x => x.src !== 'ai' && x.src !== 'illus').length < out[b].filter(x => x.src !== 'ai' && x.src !== 'illus').length) b = o; }); out[b].push(m); });
+  auto.forEach(m => { let b = order[0]; order.forEach(o => { if (out[o].filter(x => RANK[x.src] < 2).length < out[b].filter(x => RANK[x.src] < 2).length) b = o; }); out[b].push(m); });
   (st().guide.photos || []).forEach(p => out.proto.push({ d: p, cap: '', src: 'upload' }));
   Object.keys(out).forEach(k => out[k].sort((a, b) => (RANK[a.src] || 0) - (RANK[b.src] || 0)));
   return out;
@@ -4929,6 +4935,7 @@ function renderMedia() {
     '<div style="margin-top:8px"><label>' + tr('روابط أخرى (رابط في كل سطر)', 'Autres liens (un par ligne)', 'Other links (one per line)') + '</label><textarea rows="2" data-ml="links">' + esc(g.links || '') + '</textarea></div>' +
     '<div style="margin-top:8px"><label>🎯 ' + tr('وصف مرئي للمشروع (يجعل الصور المولَّدة مطابقة لمشروعك: الجهاز، شكله، مكان استعماله، من يستعمله)', 'Description visuelle du projet (pour des images fidèles)', 'Visual description of the project (makes generated images match it)') + '</label><textarea rows="2" data-ml="visual">' + esc(g.visual || '') + '</textarea></div>' +
     '<div class="toolbar"><button type="button" class="btn btn-ai" data-md="links">🔗 ' + tr('جلب صور من الروابط', 'Récupérer les images des liens', 'Fetch images from links') + '</button><button type="button" class="btn btn-ai" data-md="ai">🎨 ' + tr('توليد صور بالذكاء الاصطناعي حسب العناوين', 'Générer des images IA par section', 'Generate AI images per section') + '</button></div>' +
+    '<div style="margin-top:8px"><label>⚡ ' + tr('مفتاح Pollinations السري (اختياري، للتوليد المتوازي. يُحفظ في متصفحك فقط)', 'Clé secrète Pollinations (facultatif, génération parallèle ; reste dans ce navigateur)', 'Pollinations secret key (optional, parallel generation; stays in this browser)') + '</label><input type="password" autocomplete="off" data-pk="1" value="' + esc(localStorage.getItem(PK) || '') + '" placeholder="sk_..."></div>' +
     '<h3>' + tr('صور المشروع', 'Images du projet', 'Project images') + '</h3><input type="file" accept="image/*" multiple data-up="1"><p style="font-size:12px;color:var(--muted)">' + tr('ارفع صوراً (نموذج أولي، فريق، ورشة، شاشات...) واكتب وصفاً قصيراً: المنصة توزعها تلقائياً على محاور الدليل وشرائح العرض، أو اختر المكان بنفسك.', 'Ajoutez vos images avec une légende : elles sont placées automatiquement dans le guide et la présentation.', 'Upload images with a short caption: they are placed automatically in the guide and deck, or choose the place yourself.') + '</p>' +
     '<div id="fx-gal">' + mediaList().map((m, i) => '<div class="row-item" style="grid-template-columns:90px 1fr 1fr 40px;align-items:center"><img src="' + m.d + '" style="width:80px;height:56px;object-fit:cover;border-radius:6px"><input data-mc="' + i + '" value="' + esc(m.cap || '') + '" placeholder="' + tr('وصف الصورة', 'Légende', 'Caption') + '"><select data-ms="' + i + '"><option value="auto">' + tr('تلقائي', 'Auto', 'Auto') + '</option>' + SEC_KEYS.map(k => '<option value="' + k + '"' + ((OLD_SEC[m.sec] || m.sec) === k ? ' selected' : '') + '>' + lbl[k] + '</option>').join('') + '</select><button type="button" data-mdel="' + i + '">×</button></div>').join('') + '</div>';
 }
@@ -4945,8 +4952,9 @@ async function fetchLinks() {
   /* توزيع متنوع على الشرائح */
   const spread = ['proto', 'proto', 'solution', 'proto', 'value', 'general', 'cover', 'summary'];
   try {
-    for (const [u, sec] of urls) {
-      const imgs = await linkImages(u, (i, t) => showLoading('🔗 ' + tr('صفحة ', 'Page ', 'Page ') + i + '/' + t + ' — ' + u.slice(0, 40)));
+    showLoading('🔗 ' + tr('جاري جلب الصور من كل الصفحات...', 'Récupération des images...', 'Fetching images...'));
+    const all = await Promise.all(urls.map(async x => [x[0], await linkImages(x[0], (i, t) => showLoading('🔗 ' + tr('صفحة ', 'Page ', 'Page ') + i + '/' + t))]));
+    for (const [u, imgs] of all) {
       for (const m of imgs) {
         const d = await shrinkData(m.d, 750, .72); if (!d) continue;
         let path = ''; try { path = decodeURIComponent(new URL(m.page).pathname).replace(/\/$/, ''); } catch (e) {}
@@ -4972,37 +4980,113 @@ const SCENE = {
   market: 'the target customers in their usual environment',
   roadmap: 'team planning project milestones on a wall board with sticky notes'
 };
+/* ── توليد على مرحلتين: صور فورية ثم صور الذكاء الاصطناعي في الخلفية ── */
+const PK = 'finstart_pollinations_key', PT = 'finstart_pollinations_last';
+let job = null;
+async function getJson(url, ms) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 9000);
+  try { const r = await fetch(url, { signal: ctl.signal }); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { clearTimeout(t); }
+}
+async function stockPhoto(q, used) {
+  const words = String(q || '').split(/\s+/).filter(Boolean);
+  for (const term of [words.join(' '), words.slice(0, 1).join(' ')]) {
+    if (!term) continue;
+    const j = await getJson('https://api.openverse.org/v1/images/?license=cc0,pdm&page_size=12&q=' + encodeURIComponent(term));
+    for (const r of ((j && j.results) || [])) {
+      if (used.has(r.id)) continue; used.add(r.id);
+      const d = await urlToData(r.thumbnail || r.url, 9000);
+      if (d) return shrinkData(d, 700, .72);
+    }
+  }
+  return null;
+}
+function putImage(k, d, src) {
+  const g = st().guide;
+  g.media = mediaList().filter(m => !((OLD_SEC[m.sec] || m.sec) === k && ['ai', 'illus', 'stock'].includes(m.src)));
+  g.media.push({ id: Date.now() + Math.random(), d, cap: SEC_LBL()[k], sec: k, src });
+}
+function refreshGallery() { const c = $('fx-media'); if (!c || !c.contains(document.activeElement)) renderMedia(); triggerAutoSave(); }
+function badge(text) {
+  let b = $('fx-job');
+  if (!text) { if (b) b.remove(); return; }
+  if (!b) {
+    b = document.createElement('div'); b.id = 'fx-job'; b.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:950;background:#1e3a5f;color:#fff;padding:10px 14px;border-radius:24px;font-size:13px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90vw';
+    b.innerHTML = '<span></span><button type="button" style="border:0;border-radius:12px;padding:4px 10px;cursor:pointer">✕</button>';
+    b.querySelector('button').onclick = () => { if (job) job.stop = true; badge(''); };
+    document.body.appendChild(b);
+  }
+  b.querySelector('span').textContent = text;
+}
+/* مجاني: صورة كل 45 ثانية. بمفتاح شخصي: 4 صور معاً */
+async function aiImage(prompt, seed, key, me) {
+  const q = encodeURIComponent(prompt);
+  for (let t = 0; t < 3 && !me.stop; t++) {
+    let wait = 0;
+    if (!key) { const gap = 46000 - (Date.now() - (+localStorage.getItem(PT) || 0)); if (gap > 0) await sleep(gap); if (me.stop) break; localStorage.setItem(PT, String(Date.now())); }
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
+    try {
+      const r = key
+        ? await fetch('https://gen.pollinations.ai/image/' + q + '?width=768&height=576&seed=' + seed, { headers: { Authorization: 'Bearer ' + key }, signal: ctl.signal })
+        : await fetch('https://image.pollinations.ai/prompt/' + q + '?width=768&height=576&seed=' + seed, { signal: ctl.signal });
+      if (r.ok) { const b = await r.blob(); if (/image/.test(b.type)) return shrinkData(await blobToData(b), 700, .72); }
+      if (key && [401, 402, 403].includes(r.status)) { me.badKey = r.status; return null; }
+      wait = (+r.headers.get('Retry-After') || 0) * 1000;
+    } catch (e) {} finally { clearTimeout(tm); }
+    await sleep(Math.min(Math.max(wait, key ? 3000 : 0), 90000));
+  }
+  return null;
+}
 async function genAIImages() {
   const D = gather(), g = st().guide;
   if (!D.idea) return toast(tr('اكتب فكرة المشروع أولاً', 'Saisissez d’abord l’idée', 'Enter the idea first'), 'warning');
+  if (job && !job.stop && !job.done) return toast(tr('التوليد يعمل حالياً في الخلفية', 'Génération déjà en cours', 'Generation already running'), 'info');
   const have = secOfMedia();
-  /* خارطة الطريق تُرسم كخريطة، لا تحتاج صورة مولدة */
   const todo = SEC_KEYS.filter(k => k !== 'roadmap' && !have[k].some(m => m.src === 'upload' || m.src === 'link'));
   if (!todo.length) return toast('ℹ️ ' + tr('لديك صور لكل الشرائح', 'Chaque section a déjà une image', 'Every section already has an image'), 'info', 5000);
-  showLoading('🎨 ' + tr('جاري تجهيز الصور...', 'Préparation des images...', 'Preparing images...'));
+  const me = job = { stop: false, done: false };
+  showLoading('⚡ ' + tr('جاري وضع صور فورية...', 'Images instantanées...', 'Placing instant images...'));
   const subject = [g.visual, st().memoir.prototype, D.problem, D.solution, D.idea].filter(Boolean).join(' | ').slice(0, 900);
-  let prompts = {};
-  const r = await callAI('You write prompts for an image generator, one per presentation slide of the SAME project. Return ONLY valid JSON with keys ' + todo.join(', ') + '. Each value: one English prompt, max 35 words, photorealistic, concrete objects, place and people of THIS project, no text, no logos. Every image must be visibly different (different subject, angle and setting) and match its slide: ' + todo.map(k => k + ' = ' + SCENE[k]).join('; ') + '. Project name: ' + D.name + '. Sector: ' + D.sector + '. Project details: ' + subject, 'general', '');
-  try { prompts = JSON.parse(r.slice(r.indexOf('{'), r.lastIndexOf('}') + 1)); } catch (e) {}
-  const lbl = SEC_LBL(); let ok = 0, base = Math.floor(Math.random() * 90000);
+  let P = {};
   try {
-    for (let i = 0; i < todo.length; i++) {
-      const k = todo[i];
-      showLoading('🎨 ' + (i + 1) + '/' + todo.length + ' — ' + lbl[k]);
-      const p = (prompts[k] || (SCENE[k] + ', project about ' + [g.visual, D.sector, D.idea].filter(Boolean).join(', ').slice(0, 250))) + ', photorealistic, natural light, no text, no watermark';
-      let d = null;
-      for (let t = 0; t < 2 && !d; t++) { if (t) await sleep(6000); d = await urlToData('https://image.pollinations.ai/prompt/' + encodeURIComponent(p) + '?width=800&height=600&nologo=true&seed=' + (base + i * 997 + t), 45000); }
-      let src = 'ai';
-      if (d) { ok++; d = await shrinkData(d, 700, .72); } else { d = illus(k, lbl[k]); src = 'illus'; }
-      st().guide.media = mediaList().filter(m => !((OLD_SEC[m.sec] || m.sec) === k && (m.src === 'ai' || m.src === 'illus')));
-      mediaList().push({ id: Date.now() + Math.random(), d, cap: lbl[k], sec: k, src });
-    }
+    const r = await Promise.race([callAI('For each presentation slide of ONE project return ONLY valid JSON {"key":{"q":"2 English words to search a stock photo","p":"English image prompt, max 30 words, photorealistic, no text"}}. Keys and meaning: ' + todo.map(k => k + ' = ' + SCENE[k]).join('; ') + '. Every image must differ. Project: ' + D.name + '. Sector: ' + D.sector + '. ' + subject, 'general', ''), sleep(20000).then(() => '')]);
+    P = JSON.parse(r.slice(r.indexOf('{'), r.lastIndexOf('}') + 1));
+  } catch (e) {}
+  /* المرحلة 1: صور حقيقية مجانية الاستعمال خلال ثوانٍ */
+  const used = new Set(), DEF = { cover: 'technology innovation', general: 'startup office', contact: 'business handshake', summary: 'notebook laptop', team: 'students teamwork', problem: 'frustrated person', solution: 'happy user', proto: 'electronics prototype', ip: 'signing document', value: 'satisfied customer', comp: 'business analysis', market: 'people crowd' };
+  try {
+    const need = todo.filter(k => !have[k].some(m => m.src === 'ai'));
+    await Promise.all(need.map(async (k, i) => {
+      await sleep(i * 400);
+      const d = await stockPhoto((P[k] && P[k].q) || DEF[k], used);
+      putImage(k, d || illus(k, SEC_LBL()[k]), d ? 'stock' : 'illus');
+    }));
   } finally { hideLoading(); }
-  renderMedia(); triggerAutoSave();
-  toast(ok ? '✅ ' + tr('تم توليد ' + ok + ' من ' + todo.length + ' صورة', ok + '/' + todo.length + ' images générées', ok + '/' + todo.length + ' images generated') : 'ℹ️ ' + tr('تعذر الوصول لمولّد الصور، وُضعت رسوم توضيحية بدلاً منها', 'Générateur indisponible : illustrations ajoutées', 'Generator unavailable: illustrations added'), ok ? 'success' : 'info', 8000);
+  refreshGallery();
+  toast('⚡ ' + tr('وُضعت صور فورية. صور الذكاء الاصطناعي تُولَّد الآن في الخلفية', 'Images en place. Les images IA arrivent en arrière-plan', 'Images in place. AI images are generating in the background'), 'success', 6000);
+  /* المرحلة 2: الذكاء الاصطناعي دون تجميد المنصة */
+  const prio = ['cover', 'solution', 'problem', 'proto', 'market', 'value'], rank = k => (prio.indexOf(k) + 1) || 99;
+  const queue = todo.slice().sort((a, b) => rank(a) - rank(b)), total = queue.length, base = Math.floor(Math.random() * 90000);
+  let key = localStorage.getItem(PK) || '', ok = 0, n = 0;
+  const show = () => { if (!me.stop) badge('🎨 ' + ok + '/' + total + (key ? '' : ' — ~' + Math.ceil((total - n) * 50 / 60) + tr(' دقيقة', ' min', ' min'))); };
+  const worker = async () => {
+    while (queue.length && !me.stop) {
+      const k = queue.shift(); show();
+      const p = ((P[k] && P[k].p) || (SCENE[k] + ', ' + [g.visual, D.sector, D.idea].filter(Boolean).join(', ').slice(0, 200))) + ', photorealistic, no text';
+      const d = await aiImage(p, base + n * 997, key, me);
+      if (me.badKey && key) { key = ''; me.badKey = 0; queue.unshift(k); toast(tr('المفتاح مرفوض أو رصيده منتهٍ، التحويل إلى الوضع المجاني', 'Clé refusée ou crédit épuisé : mode gratuit', 'Key refused or out of credit: free mode'), 'warning', 6000); return; }
+      n++;
+      if (d && !me.stop && !secOfMedia()[k].some(m => m.src === 'upload' || m.src === 'link')) { putImage(k, d, 'ai'); ok++; refreshGallery(); }
+      show();
+    }
+  };
+  await Promise.all(Array.from({ length: key ? 4 : 1 }, worker));
+  while (queue.length && !me.stop) await worker();
+  me.done = true; badge('');
+  if (!me.stop) toast('✅ ' + tr('اكتمل التوليد: ' + ok + ' من ' + total, 'Terminé : ' + ok + '/' + total, 'Done: ' + ok + '/' + total), ok ? 'success' : 'warning', 7000);
 }
 function wireMedia(c) {
   c.addEventListener('input', e => { const t = e.target, d = t.dataset;
+    if (d.pk) { const k = t.value.trim(); if (k) localStorage.setItem(PK, k); else localStorage.removeItem(PK); }
     if (d.ml) { const k = d.ml; if (k === 'dk_l1' || k === 'dk_l2') st().memoir[k] = t.value; else st().guide[k] = t.value; triggerAutoSave(); }
     if (d.mc !== undefined) { mediaList()[d.mc].cap = t.value; triggerAutoSave(); } });
   c.addEventListener('change', async e => { const t = e.target, d = t.dataset;
