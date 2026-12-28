@@ -4143,7 +4143,7 @@ const TL = (lang, en, fr, ar) => (lang === 'fr' ? fr : lang === 'ar' ? ar : en);
 const sents = t => String(t || '').replace(/\s+/g, ' ').split(/(?<=[.!?؟…])\s+/).map(x => x.trim()).filter(Boolean);
 const cut = (t, max) => { let o = ''; for (const x of sents(t)) { if (o && (o + ' ' + x).length > max) break; o = o ? o + ' ' + x : x; } return o.length > max * 1.4 ? o.slice(0, max) + '…' : o; };
 const short = (x, max) => { if (x.length <= max) return x; let o = ''; for (const p of x.split(/(?<=[،,؛;:])\s+/)) { if (o && (o + ' ' + p).length > max) break; o = o ? o + ' ' + p : p; } if (o.length >= max * 0.45 && o.length <= max) return o.replace(/[،,؛;:]$/, '') + '.'; const w = x.slice(0, max).replace(/\s+\S*$/, ''); return w + '…'; };
-const bul = (t, max, o) => { const out = []; let n = 0; for (const x0 of sents(t)) { const x = short(x0, 150); if (out.length && n + x.length > max) break; out.push(Object.assign({ t: x, bl: 1 }, o || {})); n += x.length; } return out; };
+const bul = (t, max, o) => { const out = []; let n = 0; for (const x0 of sents(t)) { const x = short(x0, 115); if (out.length && n + x.length > max) break; out.push(Object.assign({ t: x, bl: 1 }, o || {})); n += x.length; } return out; };
 const VAL_LBL = { v_new: ['Newness', 'Modernité', 'الحداثة'], v_perf: ['Performance', 'Performance', 'الأداء'], v_flex: ['Customisation', 'Flexibilité', 'المرونة'], v_task: ['Getting the job done', 'Accomplissement de tâches', 'إنجاز المهام'], v_design: ['Design', 'Conception', 'التصميم'], v_cost: ['Cost reduction', 'Réduction des coûts', 'تخفيض التكاليف'], v_risk: ['Risk reduction', 'Réduction des risques', 'تقليل المخاطر'], v_access: ['Accessibility', 'Accessibilité', 'سهولة الوصول'], v_easy: ['Ease of use', 'Facilité d’utilisation', 'سهولة الاستعمال'] };
 const yearNow = () => { const d = new Date(), y = d.getFullYear(); return d.getMonth() >= 8 ? y + '/' + (y + 1) : (y - 1) + '/' + y; };
 function makeSpecs(D) {
@@ -4164,25 +4164,28 @@ function makeSpecs(D) {
   S.push({ num: '01', title: gT, blocks: [{ h: T('CONTACT INFORMATION', 'COORDONNÉES', 'معلومات الاتصال'), items: contact }], imgs: im('contact') });
 
   const sum = [];
-  bul(D.idea, 100).forEach(x => sum.push(x)); bul(D.problem, 100).forEach(x => sum.push(x)); bul(D.solution, 100).forEach(x => sum.push(x)); bul(D.impact.join(' '), 100).forEach(x => sum.push(x));
+  bul(D.idea, 68).forEach(x => sum.push(x)); bul(D.problem, 68).forEach(x => sum.push(x)); bul(D.solution, 68).forEach(x => sum.push(x)); bul(D.impact.join(' '), 68).forEach(x => sum.push(x));
   S.push({ num: '02', title: T('PROJECT SUMMARY', 'RÉSUMÉ DU PROJET', 'ملخص المشروع'), blocks: [{ items: sum }], imgs: im('summary') });
 
   const team = [];
-  if (D.students.length) team.push({ h: T('MEMBERS', 'MEMBRES', 'الأعضاء'), items: [it(D.students.join(' & '), { c: BLUE, b: 1 })] });
-  const skills = lines(D.team).concat(lines(D.roles));
-  if (skills.length) team.push({ h: T('SPECIFIC SKILLS AND ROLE WITHIN THE PROJECT.', 'COMPÉTENCES ET RÔLE DANS LE PROJET.', 'المهارات والدور داخل المشروع.'), items: skills.map(x => it(short(x, 110), { c: BLUE, bl: 1, b: 1 })) });
+  const mem = D.members || [];
+  if (mem.length) team.push({ h: T('MEMBERS', 'MEMBRES', 'الأعضاء'), items: mem.map(m => it(m.n + (m.role ? ' — ' + short(m.role, 55) : ''), { c: BLUE, b: 1, bl: 1 })) });
+  else if (D.students.length) team.push({ h: T('MEMBERS', 'MEMBRES', 'الأعضاء'), items: [it(D.students.join(' & '), { c: BLUE, b: 1 })] });
+  const skills = mem.length ? [] : lines(D.team).concat(lines(D.roles)).slice(0, 4);
+  if (skills.length) team.push({ h: T('SPECIFIC SKILLS AND ROLE WITHIN THE PROJECT.', 'COMPÉTENCES ET RÔLE DANS LE PROJET.', 'المهارات والدور داخل المشروع.'), items: skills.map(x => it(short(x, 80), { c: BLUE, bl: 1, b: 1 })) });
   S.push({ num: '03', title: T('THE TEAM', 'L’ÉQUIPE', 'فريق العمل'), blocks: team, imgs: (MD.team || []).slice(0, 2) });
+  for (let ci = 0; ci < (D.cards || []).length; ci += 4) S.push({ kind: 'teamcards', num: '03', title: T('TEAM CARDS', 'CARTES DE L’ÉQUIPE', 'بطاقات الفريق'), cards: D.cards.slice(ci, ci + 4), content: [T('TEAM CARDS', 'CARTES DE L’ÉQUIPE', 'بطاقات الفريق')] });
 
-  S.push({ num: '04', title: T('TARGETED PROBLEM', 'PROBLÈME CIBLÉ', 'المشكلة المستهدفة'), blocks: [{ items: bul(D.problem, 380) }], imgs: im('problem') });
-  const sol = bul(D.solution || D.idea, 380);
-  bul(D.innovation, 150, { c: TEAL, b: 1 }).forEach(x => sol.push(x));
+  S.push({ num: '04', title: T('TARGETED PROBLEM', 'PROBLÈME CIBLÉ', 'المشكلة المستهدفة'), blocks: [{ items: bul(D.problem, 240) }], imgs: im('problem') });
+  const sol = bul(D.solution || D.idea, 240);
+  bul(D.innovation, 110, { c: TEAL, b: 1 }).forEach(x => sol.push(x));
   S.push({ num: '05', title: T('THE PROPOSED SOLUTION', 'LA SOLUTION PROPOSÉE', 'الحل المقترح'), blocks: [{ h: T('CONCISE AND CLEAR DESCRIPTION OF THE PROPOSED SOLUTION:', 'DESCRIPTION CLAIRE ET CONCISE DE LA SOLUTION :', 'وصف موجز وواضح للحل المقترح :'), items: sol }], imgs: im('solution') });
 
   const pr = [];
   if (D.link1) pr.push(it(T('Link to interface : ', 'Lien vers l’interface : ', 'رابط الواجهة : ') + D.link1, { b: 1 }));
   if (D.link2) pr.push(it(T('Link to platform : ', 'Lien vers la plateforme : ', 'رابط المنصة : ') + D.link2, { b: 1 }));
   if (D.video) pr.push(it(T('Link to Prototype video : ', 'Lien vidéo du prototype : ', 'رابط فيديو النموذج : ') + D.video, { b: 1 }));
-  bul(D.prototype, 300).forEach(x => pr.push(x));
+  bul(D.prototype, 200).forEach(x => pr.push(x));
   S.push({ kind: 'proto', num: '06', title: T('PROTOTYPE PRESENTATION (PRODUCT/SERVICE)', 'PRÉSENTATION DU PROTOTYPE (PRODUIT/SERVICE)', 'عرض النموذج الأولي (منتج/خدمة)'), blocks: [{ h: T('LINK TO YOUR PROTOTYPE/SERVICE :', 'LIEN VERS VOTRE PROTOTYPE/SERVICE :', 'رابط النموذج الأولي / الخدمة :'), items: pr }], photos: D.media ? (MD.proto || []).map(x => x.d) : (D.photos || []) });
 
   const none = T('None', 'Aucun', 'لا يوجد');
@@ -4191,19 +4194,19 @@ function makeSpecs(D) {
     it(T('REGISTERED TRADEMARKS OR DESIGNS : ', 'MARQUES OU DESSINS ENREGISTRÉS : ', 'علامات أو رسوم مسجلة : ') + (D.mar || none), { bl: 1, b: 1 }),
     it(T('COPYRIGHTS OR LICENSES : ', 'DROITS D’AUTEUR OU LICENCES : ', 'حقوق المؤلف أو التراخيص : ') + (D.cop || none), { bl: 1, b: 1 })] }], imgs: im('ip') });
 
-  const avItems = D.values.concat(D.domains).slice(0, 4).map(x => it(short(cut(x, 120), 130), { bl: 1 }));
+  const avItems = D.values.concat(D.domains).slice(0, 4).map(x => it(short(cut(x, 100), 105), { bl: 1 }));
   S.push({ num: '08', title: T('ADDED VALUE', 'VALEUR AJOUTÉE', 'القيمة المضافة'), blocks: [{ h: T('Value for Customers :', 'Valeur pour les clients :', 'القيمة المقدّمة للزبائن :'), items: avItems }], imgs: im('value') });
 
   const ca = [];
   D.comps.slice(0, 3).forEach(c => ca.push(it(c.n + (c.t ? ' (' + c.t + ')' : '') + (c.f ? ' — ' + T('Strengths: ', 'Forces : ', 'نقاط القوة: ') + c.f : '') + (c.w ? ' — ' + T('Weaknesses: ', 'Faiblesses : ', 'نقاط الضعف: ') + c.w : ''), { bl: 1 })));
-  bul(D.supply, 220).forEach(x => ca.push(x));
+  bul(D.supply, 150).forEach(x => ca.push(x));
   if (D.innovation) ca.push(it(short(cut(D.innovation, 120), 140), { c: TEAL, b: 1 }));
   S.push({ num: '09', title: T('COMPETITIVE ANALYSIS', 'ANALYSE CONCURRENTIELLE', 'تحليل المنافسة'), blocks: [{ h: T('Competitive Analysis :', 'Analyse concurrentielle :', 'تحليل المنافسة :'), items: ca }], imgs: im('comp') });
 
   const tm = [];
-  if (D.segment) tm.push(it(short(cut(D.segment, 200), 200), { bl: 1 }));
-  if (D.potential) tm.push(it(short(cut(D.potential, 170), 170), { bl: 1 }));
-  if (D.why) tm.push(it(short(cut(D.why, 150), 150), { bl: 1 }));
+  if (D.segment) tm.push(it(short(cut(D.segment, 150), 150), { bl: 1 }));
+  if (D.potential) tm.push(it(short(cut(D.potential, 120), 120), { bl: 1 }));
+  if (D.why) tm.push(it(short(cut(D.why, 110), 110), { bl: 1 }));
   if (D.tam) tm.push(it(T('Market size — ', 'Taille du marché — ', 'حجم السوق — ') + 'TAM: ' + fm(D.tam) + ' DZD | SAM: ' + fm(D.sam) + ' DZD | SOM: ' + fm(D.som) + ' DZD', { c: TEAL, b: 1 }));
   S.push({ num: '10', title: T('TARGET MARKET ANALYSIS', 'ANALYSE DU MARCHÉ CIBLE', 'تحليل السوق المستهدف'), blocks: [{ items: tm }], imgs: im('market') });
 
@@ -4219,7 +4222,7 @@ function makeSpecs(D) {
     mLbl: T('Month', 'Mois', 'الشهر'), head: T('Work progress', 'Évolution des travaux', 'تطور العمل') } });
   if (rm.length && MD.roadmap) S.push({ num: '12', title: rmT, blocks: [{ h: T('Objectives and work plan', 'Objectifs et plan de travail', 'الأهداف وخطة العمل'), items: rm }] });
   if (D.fin) S.push({ num: '13', title: T('FINANCIAL OVERVIEW', 'APERÇU FINANCIER', 'الملخص المالي'), blocks: [{ h: T('Key figures', 'Chiffres clés', 'الأرقام الرئيسية'), items: D.fin.rows.map(r => it(r, { bl: 1 })) }], imgs: [{ d: D.fin.chart, cap: T('Revenue and net result over 5 years (DZD)', 'CA et résultat net sur 5 ans (DZD)', 'رقم الأعمال والنتيجة الصافية خلال 5 سنوات (دج)') }], imgW: 4.5 });
-  const concl = []; bul(D.solution || D.idea, 230).forEach(x => concl.push(x)); bul((D.impact || []).join(' '), 200).forEach(x => concl.push(x));
+  const concl = []; bul(D.solution || D.idea, 170).forEach(x => concl.push(x)); bul((D.impact || []).join(' '), 140).forEach(x => concl.push(x));
   if (concl.length) S.push({ title: T('CONCLUSION', 'CONCLUSION', 'الخاتمة'), blocks: [{ items: concl }] });
   S.push({ kind: 'thanks', title: T('Thank you', 'Merci', 'شكراً لكم'), content: [D.name] });
   /* ترتيب النموذج المرجعي: غلاف ← خطة العمل ← شريحة فاصلة لكل محور */
@@ -4361,6 +4364,12 @@ function drawDeck(pptx, specs, D) {
         s.addText(p.title, { x: cx - cw / 2 + 0.08, y: y + 0.66, w: cw - 0.16, h: rh - 0.75, fontSize: p.title.length > 40 ? 8.5 : 10, bold: true, italic: !hasAr(p.title), color: NAVY, align: 'center', valign: 'top', fontFace: ff(p.title), margin: 0, isTextBox: true, rtlMode: hasAr(p.title) });
       });
       foot(s, n);
+    } else if (sp.kind === 'teamcards') {
+      backdrop(s); head(s, sp.num, sp.title);
+      const nc = sp.cards.length, big = nc <= 2, cw = big ? 4.3 : 3.3, ch = cw * 0.6, cols = big ? nc : 2, rws = Math.ceil(nc / cols), gx = 0.2, gy = 0.18;
+      const x0 = (10 - (cols * cw + (cols - 1) * gx)) / 2, y0 = 1.05 + (4.0 - (rws * ch + (rws - 1) * gy)) / 2;
+      sp.cards.forEach((d, ci) => s.addImage({ data: img(d), x: x0 + (ci % cols) * (cw + gx), y: y0 + Math.floor(ci / cols) * (ch + gy), w: cw, h: ch }));
+      foot(s, n);
     } else if (sp.kind === 'roadmap' && sp.imgs && sp.imgs[0]) {
       backdrop(s); head(s, sp.num, sp.title);
       s.addImage(Object.assign({ data: img(sp.imgs[0].d) }, fit(sp.imgs[0].d, 0.75, 0.88, 8.5, 4.5)));
@@ -4475,7 +4484,7 @@ function gather() {
     students: [g.s1n, g.s2n, g.s3n].filter(Boolean), supervisors: [g.e0n, g.e1n, g.e2n].filter(Boolean), supSpecs: [g.e0s, g.e1s, g.e2s],
     email: me.dk_email || '', phone: me.dk_phone || '', logo: (typeof logoBase64 !== 'undefined' && logoBase64) || '',
     idea: v('projIdea'), problem: i.problem || '', solution: i.solution || '', innovation: i.innovation || '', impact: impact,
-    team: i.team || '', roles: g.roles || '', link1: me.dk_l1 || '', link2: me.dk_l2 || '', video: g.video || '', prototype: me.prototype || '', photos: g.photos || [],
+    team: i.team || '', members: (Array.isArray(g.members) ? g.members : []).filter(m => m && m.n).slice(0, 8), roles: g.roles || '', link1: me.dk_l1 || '', link2: me.dk_l2 || '', video: g.video || '', prototype: me.prototype || '', photos: g.photos || [],
     pat: me.dk_pat || '', mar: me.dk_mar || '', cop: me.dk_cop || '', values: vals, domains: dom,
     comps: (Array.isArray(g.comps) ? g.comps : []).filter(c => c && c.n), supply: m.supply || '',
     segment: m.segment || '', potential: g.potential || '', why: g.why || '', tam: tam, sam: sam, som: som,
@@ -4735,7 +4744,7 @@ async function guideParts() {
     if (i === 4 && M.hasData) bot += fig(chartRev(M), tr('تطور رقم الأعمال والنتيجة الصافية خلال 5 سنوات (دج)', 'Évolution du CA et du résultat net sur 5 ans (DZD)', 'Revenue and net result over 5 years (DZD)'));
     if (i === 2 && D.tam > 0) bot += fig(chartFunnel(D), tr('حجم السوق: TAM / SAM / SOM', 'Taille du marché : TAM / SAM / SOM', 'Market size: TAM / SAM / SOM'));
     return top + b + bot; };
-  const card = await T({ h: S[1].h, b: S[1].b + gal((med.team || []).slice(0, 2).concat((med.contact || []).slice(0, 1))) }), axes = []; for (let i = 0; i < 6; i++) axes.push(await T({ h: S[2 + i].h, b: wrapAx(i, S[2 + i].b) }));
+  const cardImgs = (D.cards || []).map(d => ({ d, cap: '' })), card = await T({ h: S[1].h, b: S[1].b + gal(cardImgs.concat((med.team || []).slice(0, 2), (med.contact || []).slice(0, 1))) }), axes = []; for (let i = 0; i < 6; i++) axes.push(await T({ h: S[2 + i].h, b: wrapAx(i, S[2 + i].b) }));
   const annex = await T(S[8]);
   return { S, me, D, card, axes, annex, failed };
 }
@@ -4810,13 +4819,76 @@ async function guidePDF() {
     toast(P.failed ? '⚠️ ' + tr('تعذرت ترجمة بعض النصوص', 'Certains textes n’ont pas été traduits', 'Some texts could not be translated') : '✅ PDF', P.failed ? 'warning' : 'success', 5000);
   } catch (e) { console.error(e); toast('PDF: ' + e.message, 'error', 6000); } finally { hideLoading(); }
 }
+
+/* ═════════ ملف Word حقيقي (.docx) يفتح في Word وGoogle Docs وLibreOffice والهاتف ═════════ */
+async function buildDocx(body, imgs, rtl) {
+  const JS = await loadJSZip(), zip = new JS(), X = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+  const doc = new DOMParser().parseFromString('<body>' + body + '</body>', 'text/html').body;
+  const relx = [], used = {}; let rid = 10, did = 1, pb = false;
+  const dimOf = b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); if (u[0] === 0x89) return [(u[16] << 24) | (u[17] << 16) | (u[18] << 8) | u[19], (u[20] << 24) | (u[21] << 16) | (u[22] << 8) | u[23]]; let i = 2; while (i < u.length - 9) { if (u[i] !== 0xFF) { i++; continue; } const m = u[i + 1]; if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) return [(u[i + 7] << 8) | u[i + 8], (u[i + 5] << 8) | u[i + 6]]; i += 2 + ((u[i + 2] << 8) | u[i + 3]); } return [4, 3]; };
+  const colorOf = e => { const m = /(?:^|;)\s*color:\s*#([0-9a-fA-F]{6})/.exec(e.getAttribute('style') || ''); return m ? m[1].toUpperCase() : ''; };
+  const rpr = f => '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>' + (f.b ? '<w:b/><w:bCs/>' : '') + (f.i ? '<w:i/><w:iCs/>' : '') + (f.c ? '<w:color w:val="' + f.c + '"/>' : '') + '<w:sz w:val="' + (f.s || 22) + '"/><w:szCs w:val="' + (f.s || 22) + '"/>' + (rtl ? '<w:rtl/>' : '') + '</w:rPr>';
+  const run = (t, f) => '<w:r>' + rpr(f) + '<w:t xml:space="preserve">' + X(t) + '</w:t></w:r>';
+  const drawing = el => {
+    const im = imgs.find(x => x.loc === el.getAttribute('src')); if (!im) return '';
+    let [w, h] = dimOf(im.data); if (!(w > 0 && h > 0)) { w = 4; h = 3; }
+    const st = el.getAttribute('style') || '', pg = /width:\s*17cm/.test(st); let wc, hc;
+    if (pg) { wc = 17; hc = 24; } else { const wa = +el.getAttribute('width') || 0; wc = Math.min(16, wa ? wa * 2.54 / 96 : 14); hc = wc * h / w; if (hc > 8) { hc = 8; wc = hc * w / h; } }
+    if (!used[im.loc]) { const n = 'img' + (Object.keys(used).length + 1) + '.' + (im.type === 'image/png' ? 'png' : 'jpg'); zip.file('word/media/' + n, im.data, { base64: true }); used[im.loc] = 'rId' + (++rid); relx.push('<Relationship Id="' + used[im.loc] + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/' + n + '"/>'); }
+    const cx = Math.round(wc * 360000), cy = Math.round(hc * 360000), id = did++;
+    return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:docPr id="' + id + '" name="Image ' + id + '"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="' + id + '" name="Image ' + id + '"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="' + used[im.loc] + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+  };
+  const inl = (n, f) => { let o = ''; n.childNodes.forEach(c => {
+    if (c.nodeType === 3) { const t = c.nodeValue.replace(/\s+/g, ' '); if (t.trim() || t === ' ') o += run(t, f); return; }
+    if (c.nodeType !== 1) return; const tg = c.tagName;
+    if (tg === 'BR') o += '<w:r><w:br/></w:r>'; else if (tg === 'IMG') o += drawing(c); else if (tg === 'SCRIPT' || tg === 'STYLE') { }
+    else { const g = Object.assign({}, f); if (/^(B|STRONG|TH)$/.test(tg)) g.b = 1; if (/^(I|EM)$/.test(tg)) g.i = 1; const cc = colorOf(c); if (cc) g.c = cc; if (/font-weight:\s*bold/.test(c.getAttribute('style') || '')) g.b = 1; o += inl(c, g); } });
+    return o; };
+  const para = (inner, o) => { o = o || {}; const x = '<w:p><w:pPr>' + (o.keep ? '<w:keepNext/>' : '') + (pb ? '<w:pageBreakBefore/>' : '') + (o.bdr ? '<w:pBdr><w:bottom w:val="single" w:sz="' + o.bdr[0] + '" w:space="2" w:color="' + o.bdr[1] + '"/></w:pBdr>' : '') + (rtl ? '<w:bidi/>' : '') + '<w:spacing w:before="' + (o.bf || 0) + '" w:after="' + (o.af == null ? 100 : o.af) + '" w:line="290" w:lineRule="auto"/>' + (o.jc ? '<w:jc w:val="' + o.jc + '"/>' : '') + '</w:pPr>' + inner + '</w:p>'; pb = false; return x; };
+  const isCtr = c => /text-align:\s*center/.test(c.getAttribute('style') || '') || c.tagName === 'CENTER';
+  const table = (t, f) => {
+    const rows = [...t.querySelectorAll('tr')].filter(r => r.closest('table') === t), nb = /border:\s*0/.test(t.getAttribute('style') || ''), cols = Math.max(1, ...rows.map(r => [...r.children].reduce((a, c) => a + (+c.getAttribute('colspan') || 1), 0)));
+    let o = '<w:tbl><w:tblPr>' + (rtl ? '<w:bidiVisual/>' : '') + '<w:tblW w:w="5000" w:type="pct"/>' + (nb ? '' : '<w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(k => '<w:' + k + ' w:val="single" w:sz="4" w:space="0" w:color="888888"/>').join('') + '</w:tblBorders>') + '<w:tblLayout w:type="autofit"/><w:tblCellMar><w:left w:w="70" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>' + ('<w:gridCol w:w="' + Math.floor(9800 / cols) + '"/>').repeat(cols) + '</w:tblGrid>';
+    rows.forEach(r => { o += '<w:tr><w:trPr><w:cantSplit/></w:trPr>'; [...r.children].forEach(c => { if (!/^(TD|TH)$/.test(c.tagName)) return; const th = c.tagName === 'TH', span = +c.getAttribute('colspan') || 1;
+      const inner = blocks(c, { s: nb ? 20 : 19, b: th ? 1 : 0, c: th ? 'FFFFFF' : '', ctr: !nb || isCtr(c) });
+      o += '<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/>' + (span > 1 ? '<w:gridSpan w:val="' + span + '"/>' : '') + (th ? '<w:shd w:val="clear" w:color="auto" w:fill="1E293B"/>' : '') + '<w:vAlign w:val="' + (nb ? 'top' : 'center') + '"/></w:tcPr>' + (inner || '<w:p/>') + '</w:tc>'; });
+      o += '</w:tr>'; });
+    return o + '</w:tbl><w:p><w:pPr><w:spacing w:after="60"/></w:pPr></w:p>'; };
+  function blocks(n, f) {
+    let o = '', buf = ''; const flush = () => { if (buf) { o += para(buf, { jc: f.ctr ? 'center' : '' }); buf = ''; } };
+    n.childNodes.forEach(c => {
+      if (c.nodeType === 3) { const t = c.nodeValue.replace(/\s+/g, ' '); if (t.trim()) buf += run(t, f); return; }
+      if (c.nodeType !== 1) return; const tg = c.tagName, st = c.getAttribute('style') || '';
+      if (tg === 'BR' && /page-break/.test(st)) { flush(); pb = true; return; }
+      if (tg === 'BR') { buf += '<w:r><w:br/></w:r>'; return; }
+      if (tg === 'SCRIPT' || tg === 'STYLE') return;
+      if (tg === 'H1') { flush(); o += para(inl(c, { b: 1, s: 44, c: '1E3A5F' }), { jc: 'center', af: 160 }); return; }
+      if (tg === 'H2') { flush(); o += para(inl(c, { b: 1, s: 36, c: '111111' }), { bdr: [18, 'E4002B'], keep: 1, af: 160 }); return; }
+      if (tg === 'H3') { flush(); o += para(inl(c, { b: 1, s: 26, c: '111111' }), { bdr: [8, 'E4002B'], keep: 1, bf: 200, af: 100 }); return; }
+      if (tg === 'H4') { flush(); o += para(inl(c, { b: 1, s: 22, c: '0A7A4F' }), { keep: 1, bf: 120, af: 40 }); return; }
+      if (tg === 'P') { flush(); const g = Object.assign({}, f), cc = colorOf(c); if (cc) g.c = cc; if (/font-weight:\s*bold/.test(st)) g.b = 1; const x = inl(c, g); if (x || pb) o += para(x, { jc: (f.ctr || isCtr(c)) ? 'center' : '' }); return; }
+      if (tg === 'UL' || tg === 'OL') { flush(); let k = 0; [...c.children].forEach(li => { k++; o += para(run((tg === 'OL' ? k + '. ' : '• '), f) + inl(li, f), { af: 40 }); }); return; }
+      if (tg === 'TABLE') { flush(); o += table(c, f); return; }
+      if (/^(DIV|CENTER|SECTION|FIGURE|BLOCKQUOTE)$/.test(tg)) { flush(); const g = Object.assign({}, f); if (isCtr(c)) g.ctr = 1; const cc = colorOf(c); if (cc) g.c = cc; o += blocks(c, g); return; }
+      buf += inl({ childNodes: [c] }, f);
+    });
+    flush(); return o; }
+  const content = blocks(doc, { s: 22 });
+  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
+  zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');
+  zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  zip.file('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' + relx.join('') + '</Relationships>');
+  zip.file('word/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="fr-FR" w:bidi="ar-DZ"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>');
+  zip.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + content + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>');
+  return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
 async function guideWord() {
-  showLoading(tr('جاري إنشاء Word...', 'Création Word...', 'Building Word...'));
+  showLoading(tr('جاري إنشاء Word...', 'Création Word...', 'Building Word (.docx)...'));
   try {
     const P = await guideParts(), rows = tocItems(P), br = '<br clear="all" style="page-break-before:always">', imgs = [];
     const addImg = du => { const m = /^data:(image\/\w+);base64,(.*)$/.exec(du); if (!m) return ''; const loc = 'file:///C:/fs/img' + (imgs.length + 1) + '.' + (m[1] === 'image/png' ? 'png' : 'jpg'); imgs.push({ loc, type: m[1], data: m[2] }); return loc; };
-    const pageImg = loc => '<p style="text-align:center;margin:0"><img src="' + loc + '" width="640" height="905" style="width:16.8cm;height:23.8cm"></p>';
-    const css = GCSS.replace(/\.gd /g, '').replace(/\.gd/g, 'body') + '@page Section1{size:21cm 29.7cm;margin:1.4cm}div.Section1{page:Section1}';
+    const pageImg = loc => '<p style="text-align:center;margin:0"><img src="' + loc + '" width="640" height="905" style="width:17cm;height:24cm"></p>';
+    const css = GCSS.replace(/\.gd /g, '').replace(/\.gd/g, 'body') + 'body{font-family:Arial,Tahoma,sans-serif;font-size:11pt;line-height:1.5;color:#111}p{margin:2pt 0 6pt}h2.ax{font-size:18pt;margin:0 0 10pt;page-break-after:avoid}h3{display:block;font-size:13pt;border-bottom:1pt solid #e4002b;page-break-after:avoid}h4{font-size:11pt;page-break-after:avoid}table{border-collapse:collapse;width:100%;mso-table-lspace:0;mso-table-rspace:0}tr{page-break-inside:avoid}td,th{border:.5pt solid #888;padding:3pt 4pt;font-size:9.5pt;vertical-align:top}img{max-width:16cm}' + (dirNow() === 'rtl' ? 'body,p,li,h2,h3,h4,div{direction:rtl;unicode-bidi:embed;text-align:right}td,th{direction:rtl}' : '') + '@page Section1{size:21cm 29.7cm;margin:1.6cm}div.Section1{page:Section1}';
     const head = '<p style="font-size:9pt;color:#555;border-bottom:2px solid #0a8f5b">' + FR_HEAD + '</p>';
     const coverLoc = addImg((await snap(coverHtml(P.me), 794, 1.1)).toDataURL('image/jpeg', .85));
     const toc = '<h2 class="ax">' + tr('جدول المحتويات', 'Table des matières', 'Table of contents') + '</h2>' + rows.map(r => '<p style="' + (r.ax ? 'font-weight:bold;border-bottom:2px solid #e4002b' : 'margin-' + (dirNow() === 'rtl' ? 'right' : 'left') + ':20px') + '">' + esc(r.t) + '</p>').join('');
@@ -4827,13 +4899,9 @@ async function guideWord() {
     }
     if (P.annex) body += br + head + '<h2 class="ax">' + P.annex.h + '</h2>' + P.annex.b;
     body = body.replace(/src="(data:image\/[a-z]+;base64,[^"]+)"/g, (m, d) => 'src="' + addImg(d) + '"');
-    const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>' + css + '</style></head><body dir="' + dirNow() + '"><div class="Section1">' + body + '<p style="font-size:8pt;color:#555;border-top:2px solid #0a8f5b">' + FR_FOOT + '</p></div></body></html>';
-    const bd = '----=_NextPart_FS' + Date.now(), b64 = x => btoa(unescape(encodeURIComponent(x))), wrap = x => x.replace(/.{1,76}/g, '$&\r\n');
-    let mime = 'MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="' + bd + '"; type="text/html"\r\n\r\n--' + bd + '\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/fs/doc.htm\r\n\r\n' + wrap(b64(html)) + '\r\n';
-    imgs.forEach(im => { mime += '--' + bd + '\r\nContent-Location: ' + im.loc + '\r\nContent-Transfer-Encoding: base64\r\nContent-Type: ' + im.type + '\r\n\r\n' + wrap(im.data) + '\r\n'; });
-    mime += '--' + bd + '--\r\n';
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([mime], { type: 'application/msword' })); a.download = (v('projName') || 'Guide').replace(/[^\p{L}\p{N}]+/gu, '_') + '_Guide1275.doc';
-    document.body.appendChild(a); a.click(); a.remove();
+    const blob = await buildDocx(body + '<p style="font-size:8pt">' + FR_FOOT + '</p>', imgs, dirNow() === 'rtl');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (v('projName') || 'Guide').replace(/[^\p{L}\p{N}]+/gu, '_') + '_Guide1275.docx';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
     toast(P.failed ? '⚠️ ' + tr('تعذرت ترجمة بعض النصوص', 'Certains textes n’ont pas été traduits', 'Some texts could not be translated') : '✅ Word', P.failed ? 'warning' : 'success', 5000);
   } catch (e) { console.error(e); toast('Word: ' + e.message, 'error', 6000); } finally { hideLoading(); }
 }
@@ -4990,6 +5058,7 @@ function visual(k, D) {
 /* يملأ كل عنوان ليست له صورة حقيقية برسم من محتواه */
 function fillVisuals(D) {
   D.media = D.media || {};
+  D.cards = (D.members || []).map(m => teamCardImage(m, D));
   SEC_KEYS.forEach(k => { if (k === 'roadmap') { D.media.roadmap = [{ d: roadMapImage(D), cap: '', g: 1 }]; return; } if ((D.media[k] || []).length) return; const d = visual(k, D); if (d) D.media[k] = [{ d, cap: '', g: 1 }]; });
   return D;
 }
@@ -5141,7 +5210,7 @@ const SCENE = {
   roadmap: 'team planning project milestones on a wall board with sticky notes'
 };
 /* ── توليد على مرحلتين: صور فورية ثم صور الذكاء الاصطناعي في الخلفية ── */
-const PK = 'finstart_pollinations_key', PT = 'finstart_pollinations_last';
+const PK = 'finstart_pollinations_key', PT = 'finstart_pollinations_last'; let POLLQ = Promise.resolve();
 let job = null;
 function putImage(k, d, src) {  /* stock لم يعد يُستعمل */
   const g = st().guide;
@@ -5165,16 +5234,17 @@ async function aiImage(prompt, seed, key, me) {
   const q = encodeURIComponent(prompt);
   for (let t = 0; t < 3 && !me.stop; t++) {
     let wait = 0;
-    if (!key) { const gap = 46000 - (Date.now() - (+localStorage.getItem(PT) || 0)); if (gap > 0) await sleep(gap); if (me.stop) break; localStorage.setItem(PT, String(Date.now())); }
+    if (!key) { const mine = POLLQ.then(async () => { const gap = 16000 - (Date.now() - (+localStorage.getItem(PT) || 0)); if (gap > 0) await sleep(gap); localStorage.setItem(PT, String(Date.now())); }); POLLQ = mine.catch(() => {}); await mine; if (me.stop) break; }
     const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
     try {
       const r = key
         ? await fetch('https://gen.pollinations.ai/image/' + q + '?width=768&height=576&seed=' + seed, { headers: { Authorization: 'Bearer ' + key }, signal: ctl.signal })
         : await fetch('https://image.pollinations.ai/prompt/' + q + '?width=768&height=576&seed=' + seed, { signal: ctl.signal });
       if (r.ok) { const b = await r.blob(); if (/image/.test(b.type)) return shrinkData(await blobToData(b), 700, .72); }
+      me.err = 'Pollinations HTTP ' + r.status; me.code = r.status;
       if (key && [401, 402, 403].includes(r.status)) { me.badKey = r.status; return null; }
       wait = (+r.headers.get('Retry-After') || 0) * 1000;
-    } catch (e) {} finally { clearTimeout(tm); }
+    } catch (e) { me.err = 'Pollinations: ' + String(e.message || e); } finally { clearTimeout(tm); }
     await sleep(Math.min(Math.max(wait, key ? 3000 : 0), 90000));
   }
   return null;
@@ -5182,11 +5252,11 @@ async function aiImage(prompt, seed, key, me) {
 /* صورة عبر Gemini (nano banana): تفهم الوصف التفصيلي فتطابق العنوان */
 async function geminiImage(prompt, me) {
   const key = localStorage.getItem(GK); if (!key) return null;
-  for (const m of ['gemini-2.5-flash-image', 'gemini-3.1-flash-image-preview']) {
+  for (const m of ['gemini-2.5-flash-image']) {
     for (let t = 0; t < 3 && !me.stop; t++) {
       const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['IMAGE'] } };
       if (t < 2) body.generationConfig.imageConfig = { aspectRatio: '4:3' };
-      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 70000);
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 40000);
       let res, j = {};
       try { res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal }); j = await res.json().catch(() => ({})); } catch (e) { me.err = String(e.message || e); continue; } finally { clearTimeout(tm); }
       if (res.ok) {
@@ -5195,7 +5265,7 @@ async function geminiImage(prompt, me) {
         me.err = 'no image returned'; return null;
       }
       me.err = (j.error && j.error.message) || ('HTTP ' + res.status); me.code = res.status;
-      if (res.status === 429) { await sleep(8000); continue; }
+      if (res.status === 429) { if (/limit:\s*0|free.?tier|billing|RESOURCE_EXHAUSTED/i.test(String(me.err))) { me.zeroQuota = true; break; } await sleep(5000); continue; }
       if (res.status === 400 && t < 2) continue;
       break;
     }
@@ -5203,45 +5273,46 @@ async function geminiImage(prompt, me) {
   return null;
 }
 async function genAIImages() {
-  const D = gather(), g = st().guide, hasKey = !!localStorage.getItem(GK);
+  const D = gather(), g = st().guide, hasKey = !!localStorage.getItem(GK), pk = localStorage.getItem(PK) || '';
   if (!D.idea) return toast(tr('اكتب فكرة المشروع أولاً', 'Saisissez d’abord l’idée', 'Enter the idea first'), 'warning');
   if (job && !job.stop && !job.done) return toast(tr('التوليد يعمل حالياً في الخلفية', 'Génération déjà en cours', 'Generation already running'), 'info');
   const have = secOfMedia();
   const todo = SEC_KEYS.filter(k => k !== 'roadmap' && !have[k].some(m => m.src === 'upload' || m.src === 'link'));
   if (!todo.length) return toast('ℹ️ ' + tr('لديك صور لكل الشرائح', 'Chaque section a déjà une image', 'Every section already has an image'), 'info', 5000);
   const me = job = { stop: false, done: false };
-  showLoading('🎨 ' + tr('جاري كتابة وصف مفصل لكل عنوان من محتوى مشروعك...', 'Rédaction d’une description par titre...', 'Writing a detailed prompt per title from your content...'));
+  if (!hasKey && !pk) toast('ℹ️ ' + tr('توليد مجاني بلا مفتاح: صورة كل ~16 ثانية للأقسام الأهم. لتوليد أسرع أضف مفتاحاً. ولن تبقى أي شريحة بلا صورة: تُرسم لها صورة من محتواها تلقائياً.', 'Génération gratuite : une image toutes les ~16 s pour les sections clés. Aucune diapo ne reste sans image : un visuel est dessiné automatiquement.', 'Free generation: one image every ~16 s for key sections. No slide stays empty: a visual is drawn from your content.'), 'info', 8000);
   const subject = [g.visual, st().memoir.prototype, D.problem, D.solution, D.idea].filter(Boolean).join(' | ').slice(0, 900);
   const info = { cover: [D.name, D.tag, D.idea], general: [D.idea, D.sector], contact: ['meeting between the team and a partner'], summary: [D.idea, D.solution], team: [D.team, D.roles, D.sector], problem: [D.problem], solution: [D.solution || D.idea, D.innovation], proto: [D.prototype, g.visual, D.solution], ip: [D.pat, D.mar, D.cop, D.name], value: (D.values || []).concat(D.innovation), comp: (D.comps || []).map(x => x.n + ' ' + x.f).concat(D.solution), market: [D.segment, D.potential] };
   let P = {};
-  const ask = 'You write prompts for an AI image generator. Return ONLY valid JSON {"key":"prompt"} with keys ' + todo.join(', ') + '. Each prompt: ENGLISH, 45-80 words, ONE concrete scene that illustrates exactly the content of that slide. Name the actual device / app / service of THIS project, who uses it, what they are doing and where (Algerian university or local setting when relevant). Style: realistic professional photograph or clean 3D render, consistent look across all slides, no text, no logos. Project: ' + D.name + ' — ' + subject + '\nSlides:\n' + todo.map(k => k + ' (' + SEC_LBL()[k] + '): ' + (info[k] || []).filter(Boolean).join(' ').slice(0, 300)).join('\n');
-  try { const r = await Promise.race([callAI(ask, 'general', ''), sleep(45000).then(() => '')]); P = JSON.parse(r.slice(r.indexOf('{'), r.lastIndexOf('}') + 1)); } catch (e) {} finally { hideLoading(); }
+  hideLoading();
   const okP = k => typeof P[k] === 'string' && P[k].length > 20 && !/[\u0600-\u06FF]/.test(P[k]);
   /* دون وصف مكتوب: Gemini يفهم نص مشروعك مباشرة، أما المولد المجاني فلا */
   const fallback = k => SCENE[k] + '. Project: ' + D.name + '. Details: ' + (info[k] || []).filter(Boolean).join(' ').slice(0, 400);
-  const queue = todo.filter(k => okP(k) || hasKey);
-  if (!queue.length) { me.done = true; return toast(tr('تعذرت كتابة وصف الصور ولا يوجد مفتاح Gemini. أضف مفتاحاً مجانياً من aistudio.google.com/apikey لصور دقيقة', 'Descriptions impossibles et pas de clé Gemini : ajoutez une clé gratuite (aistudio.google.com/apikey).', 'Could not write prompts and no Gemini key: add a free key (aistudio.google.com/apikey).'), 'warning', 9000); }
+  const queue = todo.slice(0, hasKey || pk ? 12 : 6);
   const prio = ['cover', 'problem', 'solution', 'proto', 'market', 'value'], rank = k => (prio.indexOf(k) + 1) || 99;
   queue.sort((a, b) => rank(a) - rank(b));
   const total = queue.length, base = Math.floor(Math.random() * 90000), style = ' Professional, realistic, well-lit image for a university startup pitch deck; consistent style; no text, no letters, no logos, no watermark.';
   let ok = 0, n = 0;
-  const show = () => { if (!me.stop) badge('🎨 ' + ok + '/' + total + (hasKey ? '' : ' — ~' + Math.ceil((total - n) * 50 / 60) + tr(' دقيقة', ' min', ' min'))); };
+  const show = () => { if (!me.stop) badge('🎨 ' + ok + '/' + total + (hasKey || pk ? '' : ' — ~' + Math.ceil((total - n) * 16 / 60) + tr(' دقيقة', ' min', ' min'))); };
   const worker = async () => {
     while (queue.length && !me.stop) {
       const k = queue.shift(); show();
       const text = (okP(k) ? P[k] : fallback(k)) + (g.visual && !/[\u0600-\u06FF]/.test(g.visual) ? ' ' + g.visual.slice(0, 150) : '') + style;
-      const d = hasKey ? await geminiImage(text, me) : await aiImage(text, base + n * 997, localStorage.getItem(PK) || '', me);
+      let d = null;
+      if (hasKey && !me.gDead) { d = await geminiImage(text, me); if (!d && [400, 403, 404, 429].includes(me.code)) { me.gDead = true; me.gMsg = me.err; } }
+      if (!d && (!hasKey || me.gDead)) d = await aiImage(text, base + n * 997, pk, me);
       n++;
       if (d && !me.stop && !secOfMedia()[k].some(m => m.src === 'upload' || m.src === 'link')) { putImage(k, d, 'ai'); ok++; refreshGallery(); }
       show();
     }
   };
   showLoading('🎨 ' + tr('أول الصور قيد التوليد...', 'Premières images...', 'First images...')); setTimeout(hideLoading, 2500);
-  await Promise.all(Array.from({ length: hasKey ? 2 : 1 }, worker));
+  await Promise.all(Array.from({ length: hasKey || pk ? 4 : 1 }, worker));
   me.done = true; badge('');
   if (me.stop) return;
-  if (ok < total && me.err) toast('⚠️ ' + tr('تعذر توليد بعض الصور: ', 'Certaines images ont échoué : ', 'Some images failed: ') + String(me.err).slice(0, 160) + (me.code === 429 ? tr(' — حصة الخدمة مستنفدة، أعد المحاولة لاحقاً', ' — quota épuisé, réessayez plus tard', ' — quota used up, retry later') : ''), 'warning', 12000);
-  else toast('✅ ' + tr('اكتمل التوليد: ' + ok + ' من ' + total, 'Terminé : ' + ok + '/' + total, 'Done: ' + ok + '/' + total), ok ? 'success' : 'warning', 7000);
+  const gz = me.gDead ? tr(' مفتاح Gemini المجاني لا يملك حصة لتوليد الصور (الحد 0، يلزم حساب مدفوع) فتم التحويل إلى Pollinations.', ' La clé Gemini gratuite n’a aucun quota image (limite 0, compte payant requis) : bascule sur Pollinations.', ' The free Gemini key has no image quota (limit 0, paid account needed): switched to Pollinations.') : '';
+  if (ok < total) toast((ok ? '⚠️ ' : '❌ ') + tr('اكتمل ' + ok + ' من ' + total + '.', ok + '/' + total + ' images.', ok + ' of ' + total + ' done.') + gz + (me.err ? ' [' + String(me.err).slice(0, 140) + ']' : '') + tr(' الشرائح بلا صورة ستُملأ برسوم مطابقة لمحتواك تلقائياً عند التصدير.', ' Les diapos sans image reçoivent un visuel dessiné depuis votre contenu à l’export.', ' Slides without an image get a visual drawn from your content at export.'), 'warning', 16000);
+  else toast('✅ ' + tr('اكتمل التوليد: ' + ok + ' من ' + total, 'Terminé : ' + ok + '/' + total, 'Done: ' + ok + '/' + total) + gz, 'success', 9000);
 }
 function wireMedia(c) {
   c.addEventListener('input', e => { const t = e.target, d = t.dataset;
@@ -5258,9 +5329,76 @@ function wireMedia(c) {
     if (d.md === 'ai') genAIImages();
     if (d.md === 'logoclear') { logoBase64 = null; try { localStorage.removeItem(LOGO_KEY); } catch (x) {} const p = $('logoPreview'); if (p) p.style.display = 'none'; renderMedia(); triggerAutoSave(); } });
 }
-const _rs2 = window.restoreState; window.restoreState = function (d) { _rs2(d); renderMedia(); syncTag(); };
-const _ca2 = window.clearAllData; window.clearAllData = function () { _ca2(); renderMedia(); syncTag(); };
+const _rs2 = window.restoreState; window.restoreState = function (d) { _rs2(d); renderMedia(); syncTag(); if (typeof teamCardRender === 'function') teamCardRender(); };
+const _ca2 = window.clearAllData; window.clearAllData = function () { _ca2(); renderMedia(); syncTag(); if (typeof teamCardRender === 'function') teamCardRender(); };
 renderMedia();
+
+/* ═════════ بطاقات أعضاء الفريق ═════════ */
+const PHC = {};
+function preloadPhotos() { (st().guide.members || []).forEach(m => { if (m && m.photo && !PHC[m.photo]) { const im = new Image(); im.onload = () => { PHC[m.photo] = im; }; im.src = m.photo; } }); }
+function wrapLines(x, t, w, max) {
+  const out = []; let cur = '';
+  String(t || '').replace(/\s+/g, ' ').trim().split(' ').forEach(wd => { const tr_ = cur ? cur + ' ' + wd : wd; if (cur && x.measureText(tr_).width > w) { out.push(cur); cur = wd; } else cur = tr_; });
+  if (cur) out.push(cur);
+  if (out.length > max) { out.length = max; out[max - 1] = out[max - 1].replace(/.{0,3}$/, '…'); }
+  return out;
+}
+function teamCardImage(m, D) {
+  const W = 1000, H = 600, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const rtl = (D.lang || L) === 'ar', FF = 'Arial, Tahoma, sans-serif';
+  const T = (e, f, a) => TL(D.lang || L, e, f, a);
+  const gr = x.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#08193f'); gr.addColorStop(1, '#17438f'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(255,255,255,.06)'; x.lineWidth = 3; for (let i = -H; i < W; i += 70) { x.beginPath(); x.moveTo(i, H); x.lineTo(i + H, 0); x.stroke(); }
+  x.fillStyle = '#0f9d8a'; x.fillRect(rtl ? W - 16 : 0, 0, 16, H);
+  x.direction = rtl ? 'rtl' : 'ltr'; x.textAlign = rtl ? 'right' : 'left'; x.textBaseline = 'middle';
+  const side = rtl ? -1 : 1, px = rtl ? W - 150 : 150, tx = rtl ? W - 290 : 290, tw = W - 290 - 50;
+  x.save(); x.beginPath(); x.arc(px, 165, 90, 0, 7); x.closePath(); x.fillStyle = '#e8eefc'; x.fill(); x.clip();
+  const ph = m.photo && PHC[m.photo];
+  if (ph && ph.complete && ph.naturalWidth) { const k = Math.max(180 / ph.naturalWidth, 180 / ph.naturalHeight), w = ph.naturalWidth * k, h = ph.naturalHeight * k; x.drawImage(ph, px - w / 2, 165 - h / 2, w, h); }
+  else { x.fillStyle = '#17438f'; x.font = 'bold 84px ' + FF; x.textAlign = 'center'; const ini = String(m.n || '?').trim().split(/\s+/).slice(0, 2).map(p => Array.from(p)[0]).join(''); x.fillText(ini, px, 170); x.textAlign = rtl ? 'right' : 'left'; }
+  x.restore(); x.lineWidth = 6; x.strokeStyle = '#0f9d8a'; x.beginPath(); x.arc(px, 165, 94, 0, 7); x.stroke();
+  let fs = 54; x.fillStyle = '#fff'; x.font = 'bold ' + fs + 'px ' + FF; while (x.measureText(m.n || '').width > tw && fs > 28) { fs -= 2; x.font = 'bold ' + fs + 'px ' + FF; }
+  x.fillText(m.n || '', tx, 125);
+  x.font = '30px ' + FF; x.fillStyle = '#8fc0ff'; wrapLines(x, m.role || '', tw, 2).forEach((l, i) => x.fillText(l, tx, 185 + i * 38));
+  x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(50, 285, W - 100, 2);
+  if (m.tasks) {
+    x.font = 'bold 22px ' + FF; x.fillStyle = '#7fe0cf'; x.fillText(T('TASKS', 'MISSIONS', 'المهام'), rtl ? W - 50 : 50, 318);
+    x.font = '25px ' + FF; x.fillStyle = '#e4ecff'; wrapLines(x, m.tasks, W - 100, 3).forEach((l, i) => x.fillText(l, rtl ? W - 50 : 50, 358 + i * 34));
+  }
+  const row = (icon, t, y) => { if (!t) return; const ix = rtl ? W - 72 : 72; x.fillStyle = '#0f9d8a'; x.beginPath(); x.arc(ix, y, 21, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = '22px ' + FF; x.textAlign = 'center'; x.fillText(icon, ix, y + 1); x.textAlign = rtl ? 'right' : 'left'; x.direction = 'ltr'; x.font = '28px ' + FF; x.textAlign = rtl ? 'right' : 'left'; x.fillText(t, rtl ? W - 110 : 110, y); x.direction = rtl ? 'rtl' : 'ltr'; };
+  row('@', m.email, 488); row('✆', m.phone, 543);
+  x.font = 'bold 20px ' + FF; x.fillStyle = 'rgba(255,255,255,.55)'; x.textAlign = rtl ? 'left' : 'right'; x.direction = 'ltr'; x.fillText(String(D.name || '').slice(0, 28), rtl ? 50 : W - 50, 560);
+  return c.toDataURL('image/jpeg', .92);
+}
+function teamCardRender() {
+  const t1 = $('tab1'); if (!t1) return;
+  let c = $('fx-team');
+  if (!c) {
+    c = document.createElement('div'); c.className = 'card'; c.id = 'fx-team'; const m = $('fx-media'); if (m) m.before(c); else t1.querySelector('.card').after(c);
+    const mem = () => { const g = st().guide; if (!Array.isArray(g.members)) g.members = []; return g.members; };
+    const prev = i => { const im = c.querySelector('img[data-pv="' + i + '"]'); if (im) im.src = teamCardImage(mem()[i], gather()); };
+    c.addEventListener('input', e => { const d = e.target.dataset; if (d.tm === undefined) return; mem()[d.tm][d.tf] = e.target.value; triggerAutoSave(); clearTimeout(c._t); c._t = setTimeout(() => prev(+d.tm), 350); });
+    c.addEventListener('change', async e => { const d = e.target.dataset; if (d.tp === undefined || !e.target.files[0]) return; const du = await shrinkData(await blobToData(e.target.files[0]), 400, .85); if (du) { mem()[d.tp].photo = du; const im = new Image(); im.onload = () => { PHC[du] = im; teamCardRender(); triggerAutoSave(); }; im.src = du; } });
+    c.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+      if (d.tadd !== undefined) { if (mem().length >= 8) return; mem().push({ n: '', role: '', tasks: '', email: '', phone: '' }); teamCardRender(); }
+      if (d.timp !== undefined) { const g = st().guide, names = [g.s1n, g.s2n, g.s3n].filter(Boolean); names.forEach((n, i) => { if (!mem().some(x => x.n === n)) mem().push({ n, role: '', tasks: i === 0 ? (g.roles || '') : '', email: '', phone: '' }); }); teamCardRender(); triggerAutoSave(); }
+      if (d.tdel !== undefined) { mem().splice(+d.tdel, 1); teamCardRender(); triggerAutoSave(); }
+      if (d.tdl !== undefined) { const a = document.createElement('a'); a.href = teamCardImage(mem()[+d.tdl], gather()); a.download = 'card_' + (mem()[+d.tdl].n || 'member').replace(/[^\p{L}\p{N}]+/gu, '_') + '.jpg'; document.body.appendChild(a); a.click(); a.remove(); } });
+  }
+  preloadPhotos();
+  const mm = Array.isArray(st().guide.members) ? st().guide.members : [], D = gather();
+  c.innerHTML = '<h2>🪪 ' + tr('بطاقات أعضاء الفريق', 'Cartes des membres', 'Team member cards') + '</h2><p style="font-size:12px;color:var(--muted)">' + tr('أضف كل عضو مع مهامه وبريده وهاتفه وصورته (اختياري). تظهر البطاقات تلقائياً في العرض وفي الدليل، ويمكنك تنزيل كل بطاقة صورة.', 'Ajoutez chaque membre avec missions, e-mail, téléphone et photo (facultatif). Les cartes apparaissent dans la présentation et le guide ; chaque carte est téléchargeable.', 'Add each member with tasks, email, phone and photo (optional). Cards appear in the deck and the guide; each card can be downloaded.') + '</p>' +
+    mm.map((m, i) => '<div style="border:1px solid #cbd5e0;border-radius:10px;padding:10px;margin:8px 0"><div class="grid">' +
+      '<div><label>' + tr('الاسم', 'Nom', 'Name') + '</label><input type="text" data-tm="' + i + '" data-tf="n" value="' + esc(m.n) + '"></div>' +
+      '<div><label>' + tr('الصفة / الدور', 'Rôle', 'Role') + '</label><input type="text" data-tm="' + i + '" data-tf="role" value="' + esc(m.role) + '"></div>' +
+      '<div><label>' + tr('البريد الإلكتروني', 'E-mail', 'Email') + '</label><input type="email" data-tm="' + i + '" data-tf="email" value="' + esc(m.email) + '" dir="ltr"></div>' +
+      '<div><label>' + tr('رقم الهاتف', 'Téléphone', 'Phone') + '</label><input type="text" data-tm="' + i + '" data-tf="phone" value="' + esc(m.phone) + '" dir="ltr"></div></div>' +
+      '<label>' + tr('المهام', 'Missions', 'Tasks') + '</label><textarea rows="2" data-tm="' + i + '" data-tf="tasks">' + esc(m.tasks) + '</textarea>' +
+      '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><input type="file" accept="image/*" data-tp="' + i + '" style="max-width:240px"><button type="button" class="btn btn-ai" data-tdl="' + i + '">⬇️ ' + tr('تنزيل البطاقة', 'Télécharger', 'Download') + '</button><button type="button" class="btn btn-danger" data-tdel="' + i + '">🗑</button></div>' +
+      '<img data-pv="' + i + '" src="' + (m.n ? teamCardImage(m, D) : '') + '" style="width:100%;max-width:420px;border-radius:10px;margin-top:8px;display:' + (m.n ? 'block' : 'none') + '"></div>').join('') +
+    '<div class="toolbar"><button type="button" class="btn btn-success" data-tadd="1">➕ ' + tr('إضافة عضو', 'Ajouter un membre', 'Add member') + '</button><button type="button" class="btn btn-ai" data-timp="1">👥 ' + tr('استيراد أسماء الطلبة', 'Importer les étudiants', 'Import students') + '</button></div>';
+}
+teamCardRender();
 function aiCardRender() {
   const t1 = $('tab1'); if (!t1) return;
   let c = $('fx-ai');
