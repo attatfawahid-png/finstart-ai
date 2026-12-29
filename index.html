@@ -681,7 +681,11 @@ if (savedUser) {
           <option value="hybrid" data-i18n="type_hybrid">جهاز + منصة/تطبيق</option>
           <option value="hardware" data-i18n="type_hw">جهاز فقط</option>
           <option value="software" data-i18n="type_sw">منصة/تطبيق فقط</option>
+          <option value="service">خدمة</option>
+          <option value="commerce">تجارة / توزيع</option>
+          <option value="production">إنتاج / تصنيع</option>
         </select>
+        <div id="fx-typedesc" style="font-size:12px;color:var(--muted);margin-top:4px"></div>
       </div>
     </div>
     <div class="grid" style="margin-top:12px;">
@@ -700,6 +704,7 @@ if (savedUser) {
       <div><label data-i18n="p_units">مبيعات سنة 1</label><input type="number" id="projUnits" placeholder="0" oninput="onInputChange()"></div>
       <div><label data-i18n="p_price">سعر البيع (دج)</label><input type="number" id="projPrice" placeholder="0" oninput="onInputChange()"></div>
     </div>
+    <div id="fx-uy"></div>
     <div class="toolbar" style="margin-top:20px;"><button class="btn-calc" onclick="goToTab('tab2')" data-i18n="btn_next">➡️ التالي</button></div>
   </div>
 </section>
@@ -1147,7 +1152,7 @@ function showTab(id) {
   if (id === 'tab15' && typeof renderPitchPreview === 'function') renderPitchPreview();
 }
 function goToTab(id) { showTab(id); }
-function onTypeChange() { /* reserved */ }
+function onTypeChange() { if (window.fxTypeChanged) window.fxTypeChanged(); onInputChange(); }
 
 /* ══════════════ 9. DYNAMIC LISTS ══════════════ */
 function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -1405,7 +1410,7 @@ function clearAllData() {
 /* ======= نهاية الجزء 3 من 4 — الصق الجزء 4 مباشرة بعد هذا السطر (الوسم script ما زال مفتوحاً) ======= */
     /* ══════════════ 12. FINANCIAL ENGINE ══════════════ */
 function calculateAll() {
-  const baseUnits = +((document.getElementById('projUnits') || {}).value) || 0;
+  const baseUnits = +((document.getElementById('projUnits') || {}).value) || (window.yearUnits ? window.yearUnits(1, 0) : 0);
   const price = +((document.getElementById('projPrice') || {}).value) || 0;
   let totalCapEx = 0, annualDep = 0;
   const depData = [];
@@ -1447,9 +1452,9 @@ function renderTCR() {
   let revRow = '<tr><td>' + t('row_rev') + '</td>', cogsRow = '<tr><td>' + t('row_cogs') + '</td>', vaRow = '<tr><td>' + t('row_va') + '</td>';
   let opexRow = '<tr><td>' + t('row_opex') + '</td>', ebeRow = '<tr><td>' + t('row_ebe') + '</td>', depRow = '<tr><td>' + t('row_dep') + '</td>';
   let netRow = '<tr style="font-weight:bold;"><td>' + t('row_net') + '</td>';
-  let u = d.baseUnits, p = d.price, cogsUnit = d.unitCost, opex = d.annualOpex;
+  let u = (window.yearUnits ? window.yearUnits(1, d.baseUnits) : d.baseUnits), p = d.price, cogsUnit = d.unitCost, opex = d.annualOpex;
   for (let i = 1; i <= 5; i++) {
-    if (i > 1) { u *= 1.20; p *= (1 + infRate); cogsUnit *= (1 + infRate); opex *= (1 + infRate); }
+    if (i > 1) { u = (window.yearUnits ? window.yearUnits(i, u) : u * 1.2); p *= (1 + infRate); cogsUnit *= (1 + infRate); opex *= (1 + infRate); }
     const rev = u * p, cogs = u * cogsUnit, va = rev - cogs, ebe = va - opex, dep = d.annualDep, net = ebe - dep;
     revRow += '<td>' + fmt(rev) + '</td>'; cogsRow += '<td>' + fmt(cogs) + '</td>'; vaRow += '<td>' + fmt(va) + '</td>';
     opexRow += '<td>' + fmt(opex) + '</td>'; ebeRow += '<td>' + fmt(ebe) + '</td>'; depRow += '<td>' + fmt(dep) + '</td>';
@@ -1467,10 +1472,10 @@ function renderTFT() {
   html += '</tr>';
   let opRow = '<tr><td>' + t('row_opflow') + '</td>', invRow = '<tr><td>' + t('row_invflow') + '</td>';
   let cashRow = '<tr style="font-weight:bold;"><td>' + t('row_cash') + '</td>';
-  let u = d.baseUnits, p = d.price, cogsUnit = d.unitCost, opex = d.annualOpex;
+  let u = (window.yearUnits ? window.yearUnits(1, d.baseUnits) : d.baseUnits), p = d.price, cogsUnit = d.unitCost, opex = d.annualOpex;
   tftCashFlows = [-d.totalCapEx];
   for (let i = 1; i <= 5; i++) {
-    if (i > 1) { u *= 1.20; p *= (1 + infRate); cogsUnit *= (1 + infRate); opex *= (1 + infRate); }
+    if (i > 1) { u = (window.yearUnits ? window.yearUnits(i, u) : u * 1.2); p *= (1 + infRate); cogsUnit *= (1 + infRate); opex *= (1 + infRate); }
     const rev = u * p, cogs = u * cogsUnit, ebe = rev - cogs - opex, net = ebe - d.annualDep;
     const opFlow = net + d.annualDep;
     const invFlow = i === 1 ? -d.totalCapEx : 0;
@@ -3055,11 +3060,11 @@ function renderMarketStudy() {
 function model(factor) {
   factor = factor || 1;
   const f = F.fin;
-  const U = num(val('projUnits')), P = num(val('projPrice')), inf = num(val('inflationRate')) / 100, g = num(f.growth) / 100;
+  const uyv = YEARS.map(n => num(F.guide['uy' + n])), U = num(val('projUnits')) || uyv[0], P = num(val('projPrice')), inf = num(val('inflationRate')) / 100, g = (f.growth === '' || f.growth == null ? 20 : num(f.growth)) / 100;
   const assets = investItems.map((i, n) => { const cat = F.guide['cat_' + n] || 'other'; return { name: i.name || '—', cat, total: num(i.cost) * num(i.qty), years: cat === 'land' ? 0 : num(i.dep) }; });
   const capex = assets.reduce((s, a) => s + a.total, 0);
   const unitCost = bomItems.reduce((s, i) => s + num(i.cost) * num(i.qty), 0);
-  const lines = [{ name: F.guide.pA_name || tr('المنتج أ', 'Produit A', 'Product A'), units: U, price: P, cost: unitCost }]
+  const lines = [{ name: F.guide.pA_name || tr('المنتج أ', 'Produit A', 'Product A'), units: U, price: P, cost: unitCost * (1 + num(F.guide.warr) / 100) }]
     .concat(['B', 'C'].map(k => ({ name: F.guide['p' + k + '_name'] || tr('المنتج ', 'Produit ', 'Product ') + k, units: num(F.guide['p' + k + '_units']), price: num(F.guide['p' + k + '_price']), cost: num(F.guide['p' + k + '_cost']) })).filter(x => x.units && x.price));
   const caBase = lines.reduce((s, x) => s + x.units * x.price, 0), matBase = lines.reduce((s, x) => s + x.units * x.cost, 0);
   const staff = emps.map(e => ({ role: e.role || '—', count: num(e.count), salary: num(e.salary) }));
@@ -3080,7 +3085,7 @@ function model(factor) {
   const opening = { fixed: capex, stock: 0, rec: 0, cash: Math.max(0, cash), capital: equity, retained: 0, result: 0, loan, payable: 0, overdraft: Math.max(0, -cash) };
   const years = YEARS.map((y, i) => {
     const pf = Math.pow(1 + inf, i);
-    const k = factor * Math.pow(1 + g, i), units = lines.reduce((s, x) => s + x.units, 0) * k, ca = caBase * k * pf, materials = matBase * k * pf;
+    const k = factor * (uyv[i] > 0 && U > 0 ? uyv[i] / U : Math.pow(1 + g, i)), units = lines.reduce((s, x) => s + x.units, 0) * k, ca = caBase * k * pf, materials = matBase * k * pf;
     const products = lines.map(x => ({ units: x.units * k, price: x.price * pf, sales: x.units * k * x.price * pf }));
     const newStock = materials * num(f.stockDays) / 360, purchases = materials + newStock - stock;
     const wages = wagesY1 * pf, social = wages * 0.26, other = otherY1 * pf;
@@ -3104,6 +3109,94 @@ function model(factor) {
   const need = subtotal + safety;
   return { capex, unitCost, assets, staff, equity, loan, debt, lines, pay, months, rate: r, wagesY1, otherY1, years, opening, need, reserve, firstStock, safety, gap: need - equity - loan, hasData: caBase > 0 };
 }
+
+/* ───────── نوع المشروع + المبيعات لكل سنة + دراسة مالية حسب النوع ───────── */
+window.yearUnits = (i, prev) => {
+  const v = num((F.guide || {})['uy' + i]); if (v > 0) return v; if (i <= 1) return prev;
+  const gr = (F.fin.growth === '' || F.fin.growth == null ? 20 : num(F.fin.growth)) / 100; return prev * (1 + gr);
+};
+const PTYPES = () => ({
+  software: { n: tr('منصة / موقع / تطبيق', 'Plateforme / site / application', 'Platform / website / app'), d: tr('تُحسب الدراسة على أساس المستخدمين والاشتراكات: تكلفة التطوير والاستضافة والدعم والتسويق، دون مخزون.', 'Étude basée sur utilisateurs et abonnements : développement, hébergement, support, marketing, sans stock.', 'Study based on users and subscriptions: development, hosting, support and marketing, no stock.'), unit: tr('المستخدمون الدافعون / الاشتراكات', 'Utilisateurs payants / abonnements', 'Paying users / subscriptions'),
+    inv: [tr('تطوير المنصة / التطبيق', 'Développement plateforme/app', 'Platform / app development'), tr('تصميم الواجهة وتجربة المستخدم', 'Design UI/UX', 'UI/UX design'), tr('حواسيب وتجهيزات الفريق', 'Ordinateurs et équipements', 'Team computers and equipment'), tr('أجهزة اختبار (هواتف)', 'Appareils de test', 'Test devices')],
+    bom: [tr('استضافة وسحابة لكل مستخدم', 'Hébergement/cloud par utilisateur', 'Hosting/cloud per user'), tr('عمولة الدفع الإلكتروني', 'Frais de paiement en ligne', 'Payment gateway fee'), tr('رسائل SMS / بريد لكل مستخدم', 'SMS / e-mails par utilisateur', 'SMS / email per user')],
+    fix: [tr('خوادم وسحابة (شهرياً)', 'Serveurs et cloud (mensuel)', 'Servers & cloud (monthly)'), tr('نطاق وشهادة SSL', 'Domaine et SSL', 'Domain & SSL'), tr('حسابات المتاجر (Google/Apple)', 'Comptes stores (Google/Apple)', 'Store accounts (Google/Apple)'), tr('إعلانات وتسويق رقمي', 'Marketing digital', 'Digital marketing'), tr('صيانة وتحديثات', 'Maintenance et mises à jour', 'Maintenance & updates'), tr('دعم العملاء', 'Support client', 'Customer support')],
+    emp: [tr('مطور', 'Développeur', 'Developer'), tr('مسؤول التسويق والدعم', 'Marketing et support', 'Marketing & support')] },
+  hardware: { n: tr('جهاز / منتج مادي', 'Appareil / produit physique', 'Device / physical product'), d: tr('تُحسب الدراسة على أساس تكلفة الوحدة (المكونات والتجميع والتغليف)، المخزون، الضمان وقوالب النموذج الأولي.', 'Étude basée sur le coût unitaire (composants, assemblage, emballage), stock, garantie et prototype.', 'Study based on unit cost (components, assembly, packaging), stock, warranty and prototyping.'), unit: tr('وحدات مباعة', 'Unités vendues', 'Units sold'),
+    inv: [tr('نموذج أولي وتجارب', 'Prototype et essais', 'Prototype and testing'), tr('أدوات وورشة تجميع', 'Outillage et atelier', 'Tools and assembly bench'), tr('أجهزة قياس واختبار', 'Instruments de test', 'Test equipment'), tr('شهادات ومطابقة', 'Certification / conformité', 'Certification / compliance')],
+    bom: [tr('المكونات الإلكترونية / الميكانيكية', 'Composants électroniques/mécaniques', 'Electronic / mechanical components'), tr('الهيكل والتغليف', 'Boîtier et emballage', 'Enclosure and packaging'), tr('التجميع (يد عاملة للوحدة)', 'Assemblage (main-d’œuvre/unité)', 'Assembly (labour per unit)'), tr('الشحن للوحدة', 'Expédition par unité', 'Shipping per unit')],
+    fix: [tr('كراء الورشة', 'Loyer de l’atelier', 'Workshop rent'), tr('كهرباء وإنترنت', 'Électricité et internet', 'Electricity & internet'), tr('تسويق وعرض', 'Marketing', 'Marketing'), tr('تأمين', 'Assurance', 'Insurance')],
+    emp: [tr('تقني تجميع', 'Technicien d’assemblage', 'Assembly technician'), tr('مسؤول المبيعات', 'Commercial', 'Sales')] },
+  hybrid: { n: tr('جهاز + منصة / تطبيق', 'Appareil + plateforme/app', 'Device + platform/app'), d: tr('دراسة مزدوجة: تكلفة الجهاز للوحدة + تكلفة المنصة (استضافة، تطوير، دعم).', 'Double étude : coût de l’appareil par unité + plateforme (hébergement, développement, support).', 'Dual study: device cost per unit + platform costs (hosting, development, support).'), unit: tr('أجهزة / اشتراكات مباعة', 'Appareils / abonnements vendus', 'Devices / subscriptions sold'),
+    inv: [tr('نموذج الجهاز الأولي', 'Prototype de l’appareil', 'Device prototype'), tr('تطوير المنصة / التطبيق', 'Développement plateforme/app', 'Platform / app development'), tr('أدوات التجميع والاختبار', 'Outillage et tests', 'Assembly and test tools'), tr('حواسيب وتجهيزات', 'Ordinateurs et équipements', 'Computers and equipment')],
+    bom: [tr('المكونات الإلكترونية للجهاز', 'Composants électroniques', 'Electronic components'), tr('الهيكل والتغليف', 'Boîtier et emballage', 'Enclosure and packaging'), tr('استضافة وسحابة لكل جهاز', 'Cloud par appareil', 'Cloud per device'), tr('التجميع للوحدة', 'Assemblage par unité', 'Assembly per unit')],
+    fix: [tr('خوادم وسحابة (شهرياً)', 'Serveurs et cloud (mensuel)', 'Servers & cloud (monthly)'), tr('كراء الورشة / المكتب', 'Loyer atelier / bureau', 'Workshop / office rent'), tr('تسويق وإعلانات', 'Marketing et publicité', 'Marketing & ads'), tr('صيانة المنصة', 'Maintenance plateforme', 'Platform maintenance'), tr('دعم العملاء', 'Support client', 'Customer support')],
+    emp: [tr('مطور', 'Développeur', 'Developer'), tr('تقني عتاد', 'Technicien matériel', 'Hardware technician')] },
+  service: { n: tr('خدمة', 'Service', 'Service'), d: tr('تُحسب الدراسة على أساس الأجور وعدد الحصص أو العقود، مع تكاليف تنقل وأدوات قليلة ودون مخزون.', 'Étude basée sur les salaires et le nombre de prestations/contrats, peu de stock.', 'Study based on wages and number of services/contracts, little or no stock.'), unit: tr('خدمات / عقود منجزة', 'Prestations / contrats', 'Services / contracts delivered'),
+    inv: [tr('معدات العمل', 'Équipements de travail', 'Work equipment'), tr('تهيئة المحل / المكتب', 'Aménagement du local', 'Premises fit-out'), tr('موقع إلكتروني وهوية بصرية', 'Site web et identité', 'Website and branding')],
+    bom: [tr('مواد ولوازم للخدمة', 'Fournitures par prestation', 'Supplies per service'), tr('تنقل لكل خدمة', 'Déplacement par prestation', 'Travel per service')],
+    fix: [tr('كراء المحل / المكتب', 'Loyer du local', 'Premises rent'), tr('كهرباء وماء وإنترنت', 'Énergie et internet', 'Utilities & internet'), tr('تأمين', 'Assurance', 'Insurance'), tr('إشهار وتسويق', 'Publicité', 'Advertising')],
+    emp: [tr('مقدم الخدمة', 'Prestataire', 'Service provider'), tr('إداري / استقبال', 'Administratif', 'Admin / reception')] },
+  commerce: { n: tr('تجارة / توزيع', 'Commerce / distribution', 'Trade / distribution'), d: tr('تُحسب الدراسة على أساس سعر الشراء وهامش الربح والمخزون وأجل الزبائن والموردين.', 'Étude basée sur prix d’achat, marge, stock et délais clients/fournisseurs.', 'Study based on purchase price, margin, stock and customer/supplier terms.'), unit: tr('وحدات مباعة', 'Unités vendues', 'Units sold'),
+    inv: [tr('تهيئة المحل ورفوف', 'Aménagement et rayonnages', 'Shop fit-out and shelving'), tr('معدات وصندوق دفع', 'Équipements et caisse', 'Equipment and till'), tr('مركبة توصيل', 'Véhicule de livraison', 'Delivery vehicle')],
+    bom: [tr('سعر شراء الوحدة', 'Prix d’achat unitaire', 'Unit purchase price'), tr('نقل وتغليف للوحدة', 'Transport et emballage', 'Transport and packaging per unit')],
+    fix: [tr('كراء المحل', 'Loyer du local', 'Shop rent'), tr('كهرباء وماء', 'Énergie et eau', 'Utilities'), tr('إشهار', 'Publicité', 'Advertising'), tr('تأمين', 'Assurance', 'Insurance')],
+    emp: [tr('بائع', 'Vendeur', 'Salesperson'), tr('مسؤول المخزون', 'Magasinier', 'Stock keeper')] },
+  production: { n: tr('إنتاج / تصنيع', 'Production / fabrication', 'Production / manufacturing'), d: tr('تُحسب الدراسة على أساس المواد الأولية والفاقد والطاقة الإنتاجية والمخزون، مع آلات تُهتلك.', 'Étude basée sur matières premières, pertes, capacité et stock, avec machines amorties.', 'Study based on raw materials, waste, capacity and stock, with depreciated machines.'), unit: tr('وحدات منتجة ومباعة', 'Unités produites et vendues', 'Units produced and sold'),
+    inv: [tr('آلات ومعدات الإنتاج', 'Machines et équipements', 'Production machines and equipment'), tr('تهيئة ورشة الإنتاج', 'Aménagement de l’atelier', 'Workshop fit-out'), tr('شهادات وتراخيص', 'Licences et agréments', 'Licences and approvals')],
+    bom: [tr('المواد الأولية للوحدة', 'Matières premières par unité', 'Raw materials per unit'), tr('التغليف للوحدة', 'Emballage par unité', 'Packaging per unit'), tr('طاقة ومياه للوحدة', 'Énergie/eau par unité', 'Energy / water per unit')],
+    fix: [tr('كراء الورشة', 'Loyer de l’atelier', 'Workshop rent'), tr('كهرباء وغاز وماء', 'Électricité, gaz, eau', 'Electricity, gas, water'), tr('صيانة الآلات', 'Maintenance machines', 'Machine maintenance'), tr('تسويق وتوزيع', 'Marketing et distribution', 'Marketing & distribution')],
+    emp: [tr('عامل إنتاج', 'Opérateur', 'Production worker'), tr('مسؤول الجودة والمبيعات', 'Qualité et ventes', 'Quality & sales')] }
+});
+function ptype() { const v = val('projType'); return PTYPES()[v] ? v : 'hybrid'; }
+function fillTypeSelect() {
+  const sel = document.getElementById('projType'); if (!sel) return; const T = PTYPES(), cur = sel.value || 'hybrid';
+  sel.innerHTML = ['software', 'hardware', 'hybrid', 'service', 'commerce', 'production'].map(k => '<option value="' + k + '">' + T[k].n + '</option>').join(''); sel.value = T[cur] ? cur : 'hybrid';
+  sel.removeAttribute('data-i18n');
+  const d = document.getElementById('fx-typedesc'); if (d) d.textContent = T[sel.value].d;
+}
+function uyRender() {
+  const box = document.getElementById('fx-uy'); if (!box) return; const T = PTYPES()[ptype()], g = F.guide || {};
+  if (box.contains(document.activeElement)) return;
+  let prev = num(val('projUnits')) || num(g.uy1), auto = [];
+  YEARS.forEach(n => { if (n === 1) auto.push(prev || ''); else { prev = window.yearUnits(n, prev) || 0; auto.push(prev ? Math.round(prev) : ''); } });
+  box.innerHTML = '<h3 style="margin-top:14px">📅 ' + tr('المبيعات المتوقعة لكل سنة', 'Ventes prévues par année', 'Expected sales per year') + ' — ' + T.unit + '</h3><p style="font-size:12px;color:var(--muted)">' + tr('أدخل رقماً لكل سنة بحسب خطتك. الخانة الفارغة تُحسب تلقائياً بنسبة النمو السنوي (' + (F.fin.growth === '' || F.fin.growth == null ? 20 : F.fin.growth) + '%).', 'Saisissez un chiffre par année. Une case vide est calculée avec la croissance annuelle (' + (F.fin.growth === '' || F.fin.growth == null ? 20 : F.fin.growth) + ' %).', 'Enter a number per year. An empty cell uses the yearly growth (' + (F.fin.growth === '' || F.fin.growth == null ? 20 : F.fin.growth) + '%).') + '</p><div class="grid3" style="grid-template-columns:repeat(5,1fr)">' +
+    YEARS.map(n => '<div><label>' + tr('السنة ', 'Année ', 'Year ') + n + '</label><input type="number" min="0" data-uy="' + n + '" value="' + esc(g['uy' + n] || '') + '" placeholder="' + (auto[n - 1] || '0') + '"></div>').join('') + '</div>';
+}
+function typeIndicators() {
+  const M = model(), P = num(val('projPrice')), t = ptype(), uc = M.lines[0] ? M.lines[0].cost : 0, y1 = M.years[0];
+  if (!M.hasData) return '<p style="color:#c53030">' + tr('أدخل المبيعات والسعر لتظهر المؤشرات.', 'Saisissez ventes et prix pour voir les indicateurs.', 'Enter sales and price to see the indicators.') + '</p>';
+  const contrib = P - uc, fixed = M.wagesY1 * 1.26 + M.otherY1 + y1.dep, be = contrib > 0 ? Math.ceil(fixed / contrib) : null;
+  let cum = -M.capex, pay = null; M.years.forEach(y => { const before = cum; cum += y.net + y.dep; if (pay == null && cum >= 0) pay = (y.y - 1) + (-before) / Math.max(1, y.net + y.dep); });
+  const rows = [[tr('هامش المساهمة للوحدة', 'Marge unitaire', 'Unit contribution'), fmt(contrib) + ' ' + tr('دج', 'DA', 'DZD') + (P ? ' (' + Math.round(contrib / P * 100) + '%)' : '')],
+    [tr('التكاليف الثابتة السنوية', 'Charges fixes annuelles', 'Annual fixed costs'), fmt(fixed) + ' ' + tr('دج', 'DA', 'DZD')],
+    [tr('عتبة المردودية (وحدات في السنة)', 'Seuil de rentabilité (unités/an)', 'Break-even (units per year)'), be == null ? tr('غير ممكنة: السعر أقل من التكلفة', 'Impossible : prix < coût', 'Not reachable: price below cost') : fmt(be)],
+    [tr('فترة استرجاع الاستثمار', 'Délai de récupération', 'Payback period'), pay == null ? tr('أكثر من 5 سنوات', 'Plus de 5 ans', 'More than 5 years') : pay.toFixed(1) + ' ' + tr('سنة', 'an(s)', 'years')],
+    [tr('النتيجة الصافية سنة 1 / سنة 5', 'Résultat net an 1 / an 5', 'Net result year 1 / year 5'), fmt(y1.net) + ' / ' + fmt(M.years[4].net)]];
+  const churn = num(F.guide.churn), cac = num(F.guide.cac);
+  if ((t === 'software' || t === 'hybrid') && churn > 0) { const life = 1 / (churn * 12 / 100), ltv = contrib * life; rows.push([tr('عمر المشترك المتوقع (سنوات)', 'Durée de vie client (ans)', 'Expected customer lifetime (years)'), life.toFixed(1)]); rows.push(['LTV', fmt(ltv) + ' ' + tr('دج', 'DA', 'DZD')]); if (cac > 0) rows.push(['LTV / CAC', (ltv / cac).toFixed(1) + (ltv / cac >= 3 ? ' ✅' : ' ⚠️')]); }
+  return '<table class="data"><tbody>' + rows.map(r => '<tr><td style="text-align:start">' + r[0] + '</td><td><b>' + r[1] + '</b></td></tr>').join('') + '</tbody></table>';
+}
+function typeCardRender() {
+  const t2 = document.getElementById('tab2'); if (!t2) return; let c = document.getElementById('fx-typefin');
+  const T = PTYPES()[ptype()], g = F.guide || {}, t = ptype();
+  if (!c) {
+    c = document.createElement('div'); c.className = 'card'; c.id = 'fx-typefin'; t2.insertBefore(c, t2.firstChild);
+    c.addEventListener('input', e => { const k = e.target.dataset.tg; if (!k) return; F.guide[k] = e.target.value; triggerAutoSave(); clearTimeout(c._t); c._t = setTimeout(() => { const i = document.getElementById('fx-tind'); if (i) i.innerHTML = typeIndicators(); }, 300); });
+    c.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !b.dataset.tpl) return; const T2 = PTYPES()[ptype()], has = (arr, n) => arr.some(x => (x.name || x.role) === n);
+      T2.inv.forEach(n => { if (!has(investItems, n)) investItems.push({ name: n, cost: 0, qty: 1, dep: 5 }); }); T2.bom.forEach(n => { if (!has(bomItems, n)) bomItems.push({ name: n, cost: 0, qty: 1 }); });
+      T2.fix.forEach(n => { if (!has(fixedItems, n)) fixedItems.push({ name: n, cost: 0 }); }); T2.emp.forEach(n => { if (!has(emps, n)) emps.push({ role: n, count: 1, salary: 0 }); });
+      renderInvest(); renderBOM(); renderFixed(); renderEmps(); triggerAutoSave(); toast('✅ ' + tr('أُضيفت البنود المقترحة، أدخل مبالغها', 'Postes ajoutés, saisissez les montants', 'Suggested lines added, enter the amounts'), 'success'); });
+  }
+  const extra = (t === 'software' || t === 'hybrid' ? '<div><label>' + tr('نسبة فقد المشتركين شهرياً %', 'Désabonnement mensuel %', 'Monthly churn %') + '</label><input type="number" data-tg="churn" value="' + esc(g.churn || '') + '" placeholder="3"></div><div><label>' + tr('تكلفة اكتساب مشترك CAC (دج)', 'Coût d’acquisition CAC (DA)', 'Customer acquisition cost CAC (DZD)') + '</label><input type="number" data-tg="cac" value="' + esc(g.cac || '') + '" placeholder="0"></div>' : '') +
+    (t !== 'software' && t !== 'service' ? '<div><label>' + tr('مخصص الضمان والإرجاع % من تكلفة الوحدة', 'Provision garantie/retours % du coût unitaire', 'Warranty / returns provision % of unit cost') + '</label><input type="number" data-tg="warr" value="' + esc(g.warr || '') + '" placeholder="3"></div>' : '');
+  c.innerHTML = '<h2>🧭 ' + tr('الدراسة المالية حسب نوع المشروع', 'Étude financière selon le type de projet', 'Financial study by project type') + ': ' + T.n + '</h2><p style="font-size:13px">' + T.d + '</p><div class="toolbar"><button type="button" class="btn btn-ai" data-tpl="1">➕ ' + tr('أضف بنود التكاليف النموذجية لهذا النوع', 'Ajouter les postes types de ce projet', 'Add typical cost lines for this type') + '</button></div>' + (extra ? '<div class="grid">' + extra + '</div>' : '') + '<h3>📊 ' + tr('مؤشرات خاصة بمشروعك', 'Indicateurs de votre projet', 'Your project indicators') + '</h3><div id="fx-tind">' + typeIndicators() + '</div>';
+}
+window.fxTypeChanged = () => { fillTypeSelect(); uyRender(); typeCardRender(); };
+document.addEventListener('input', e => { const n = e.target && e.target.dataset && e.target.dataset.uy; if (n) { F.guide['uy' + n] = e.target.value; triggerAutoSave(); const i = document.getElementById('fx-tind'); if (i) i.innerHTML = typeIndicators(); } else if (/^(projUnits|projPrice|inflationRate)$/.test(e.target.id)) { clearTimeout(window._tiT); window._tiT = setTimeout(() => { uyRender(); const i = document.getElementById('fx-tind'); if (i) i.innerHTML = typeIndicators(); }, 400); } });
+const _tas = window.triggerAutoSave; window.triggerAutoSave = function () { _tas.apply(this, arguments); clearTimeout(window._tiT2); window._tiT2 = setTimeout(() => { const i = document.getElementById('fx-tind'); if (i) i.innerHTML = typeIndicators(); }, 500); };
+const _al = window.applyLang; window.applyLang = function (l) { _al(l); fillTypeSelect(); uyRender(); typeCardRender(); };
+const _rsT = window.restoreState; window.restoreState = function (d) { _rsT(d); fillTypeSelect(); uyRender(); typeCardRender(); };
+fillTypeSelect(); uyRender(); typeCardRender();
 function tables(M) {
   const head = [tr('البيان', 'Poste', 'Item')].concat(YEARS.map(y => tr('السنة ', 'An ', 'Year ') + y));
   const row = (label, fn, b) => ({ b, c: [label].concat(M.years.map(y => { const v = fn(y); return '<span class="' + (b && v < 0 ? 'big-num' : '') + '">' + fmt(v) + '</span>'; })) });
@@ -4120,7 +4213,7 @@ function autoTheme(D) {
   return 'classic';
 }
 function applyTheme(id, D) {
-  const k = (!id || id === 'auto') ? 'ref' : (THEMES[id] ? id : 'classic');
+  const k = !id ? 'ref' : id === 'auto' ? (D ? autoTheme(D) : 'classic') : (THEMES[id] ? id : 'classic');
   TH = Object.assign({}, THEMES.classic, THEMES[k]); TH.key = k;
   TEAL = TH.teal; BLUE = TH.blue; ORANGE = TH.orange; BG = TH.bg; TXT = TH.txt; NAVY = TH.navy; MUTED = TH.muted;
 }
@@ -4222,6 +4315,9 @@ function makeSpecs(D) {
     mLbl: T('Month', 'Mois', 'الشهر'), head: T('Work progress', 'Évolution des travaux', 'تطور العمل') } });
   if (rm.length && MD.roadmap) S.push({ num: '12', title: rmT, blocks: [{ h: T('Objectives and work plan', 'Objectifs et plan de travail', 'الأهداف وخطة العمل'), items: rm }] });
   if (D.fin) S.push({ num: '13', title: T('FINANCIAL OVERVIEW', 'APERÇU FINANCIER', 'الملخص المالي'), blocks: [{ h: T('Key figures', 'Chiffres clés', 'الأرقام الرئيسية'), items: D.fin.rows.map(r => it(r, { bl: 1 })) }], imgs: [{ d: D.fin.chart, cap: T('Revenue and net result over 5 years (DZD)', 'CA et résultat net sur 5 ans (DZD)', 'رقم الأعمال والنتيجة الصافية خلال 5 سنوات (دج)') }], imgW: 4.5 });
+  const srcItems = []; [[T('Interface', 'Interface', 'الواجهة'), D.link1], [T('Platform', 'Plateforme', 'المنصة'), D.link2], [T('Prototype video', 'Vidéo du prototype', 'فيديو النموذج'), D.video]].forEach(x => { if (x[1]) srcItems.push(it(x[0] + ' : ' + x[1], { bl: 1, b: 1 })); });
+  (D.links || []).slice(0, 5).forEach(u => srcItems.push(it(u, { bl: 1 }))); (D.srcPages || []).slice(0, 4).forEach(u => srcItems.push(it(T('Image source: ', 'Source image : ', 'مصدر الصور: ') + u, { bl: 1, c: MUTED })));
+  if (srcItems.length) S.push({ num: '14', title: T('LINKS AND SOURCES', 'LIENS ET SOURCES', 'الروابط والمصادر'), blocks: [{ items: srcItems }] });
   const concl = []; bul(D.solution || D.idea, 170).forEach(x => concl.push(x)); bul((D.impact || []).join(' '), 140).forEach(x => concl.push(x));
   if (concl.length) S.push({ title: T('CONCLUSION', 'CONCLUSION', 'الخاتمة'), blocks: [{ items: concl }] });
   S.push({ kind: 'thanks', title: T('Thank you', 'Merci', 'شكراً لكم'), content: [D.name] });
@@ -4434,6 +4530,13 @@ function drawDeck(pptx, specs, D) {
       } else if (sp.kind === 'proto' && sp.photos && sp.photos.length) {
         flow(s, sp.blocks, 0.7, 1.25, 5.2, 5.05, 14);
         const ph = sp.photos.slice(0, 4), one = ph.length < 3; ph.forEach((p, i) => s.addImage(Object.assign({ data: img(p) }, one ? fit(p, 6.1, 1.25 + i * 1.9, 3.1, ph.length === 1 ? 3.7 : 1.8) : fit(p, 6.1 + (i % 2) * 1.6, 1.25 + Math.floor(i / 2) * 1.85, 1.5, 1.75))));
+      } else if (sp.imgs && sp.imgs.length && !sp.imgW) {
+        const iw = 3.4, ix = 9.3 - iw, n2 = Math.min(2, sp.imgs.length), gap = 0.2, bh = n2 > 1 ? (3.6 - gap) / 2 : 3.6;
+        flow(s, sp.blocks, 0.7, 1.25, ix - 0.7 - 0.3, 5.05, 17);
+        sp.imgs.slice(0, 2).forEach((m, i) => { const y = 1.3 + i * (bh + gap);
+          s.addShape(pptx.ShapeType.roundRect, { x: ix - 0.05, y: y - 0.05, w: iw + 0.1, h: bh + 0.1, rectRadius: 0.08, fill: { color: TH.ph }, line: { color: TH.line, width: 1 } });
+          s.addImage(m.g ? Object.assign({ data: img(m.d) }, fit(m.d, ix, y, iw, bh)) : { data: img(m.d), x: ix, y, w: iw, h: bh, sizing: { type: 'cover', w: iw, h: bh } });
+          if (m.cap && !m.g) s.addText(m.cap, { x: ix, y: y + bh - 0.27, w: iw, h: 0.27, fontSize: 8, color: 'FFFFFF', fill: { color: '000000', transparency: 55 }, align: 'center', valign: 'middle', margin: 0, isTextBox: true, fontFace: ff(m.cap) }); });
       } else if (sp.imgs && sp.imgs.length) {
         const iw = sp.imgW || (sp.imgs[0].g && sp.imgs.length === 1 ? 4.1 : 2.7), ix = 9.3 - iw;
         flow(s, sp.blocks, 0.7, 1.25, ix - 0.7 - 0.25, 5.05, 17);
@@ -4480,11 +4583,11 @@ function gather() {
   const dom = ['d_proc', 'd_func', 'd_cust', 'd_offer', 'd_model'].filter(k => g[k] && g[k + '_t']).map(k => g[k + '_t']);
   const impact = [g.obj_s, g.obj_m].filter(Boolean);
   return {
-    lang: L, year: me.year || '', sector: v('projSector'), theme: me.dk_theme || 'auto', name: v('projName') || 'My Project', tag: me.dk_tag || '', univ: me.univ || '', faculty: me.faculty || '', dept: me.dept || '',
+    lang: L, year: me.year || '', sector: v('projSector'), theme: me.dk_theme || 'ref', name: v('projName') || 'My Project', tag: me.dk_tag || '', univ: me.univ || '', faculty: me.faculty || '', dept: me.dept || '',
     students: [g.s1n, g.s2n, g.s3n].filter(Boolean), supervisors: [g.e0n, g.e1n, g.e2n].filter(Boolean), supSpecs: [g.e0s, g.e1s, g.e2s],
     email: me.dk_email || '', phone: me.dk_phone || '', logo: (typeof logoBase64 !== 'undefined' && logoBase64) || '',
     idea: v('projIdea'), problem: i.problem || '', solution: i.solution || '', innovation: i.innovation || '', impact: impact,
-    team: i.team || '', members: (Array.isArray(g.members) ? g.members : []).filter(m => m && m.n).slice(0, 8), roles: g.roles || '', link1: me.dk_l1 || '', link2: me.dk_l2 || '', video: g.video || '', prototype: me.prototype || '', photos: g.photos || [],
+    links: String(g.links || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u)), srcPages: Array.from(new Set(mediaList().filter(m => m.src === 'link' && m.url).map(m => m.url))), team: i.team || '', members: (Array.isArray(g.members) ? g.members : []).filter(m => m && m.n).slice(0, 8), roles: g.roles || '', link1: me.dk_l1 || '', link2: me.dk_l2 || '', video: g.video || '', prototype: me.prototype || '', photos: g.photos || [],
     pat: me.dk_pat || '', mar: me.dk_mar || '', cop: me.dk_cop || '', values: vals, domains: dom,
     comps: (Array.isArray(g.comps) ? g.comps : []).filter(c => c && c.n), supply: m.supply || '',
     segment: m.segment || '', potential: g.potential || '', why: g.why || '', tam: tam, sam: sam, som: som,
@@ -4681,15 +4784,19 @@ window.exportPitchToPPTX = async function () {
   } catch (e) { console.error(e); toast('PPTX: ' + e.message, 'error', 6000); } finally { hideLoading(); }
 };
 /* لوحة بيانات العرض داخل تبويب العرض */
-const DK = [['dk_tag', 'Tagline — شعار المشروع النصي'], ['dk_email', 'Email'], ['dk_phone', 'Phone'], ['dk_l1', 'Link to interface / رابط الواجهة'], ['dk_l2', 'Link to platform / رابط المنصة'], ['dk_pat', 'Patents / براءات الاختراع'], ['dk_mar', 'Trademarks / العلامات'], ['dk_cop', 'Copyrights / حقوق المؤلف']];
+const DK = [['dk_tag', () => tr('الشعار النصي للمشروع', 'Slogan du projet', 'Tagline')], ['dk_email', () => tr('البريد الإلكتروني', 'E-mail', 'Email')], ['dk_phone', () => tr('الهاتف', 'Téléphone', 'Phone')], ['dk_l1', () => tr('رابط الواجهة', 'Lien de l’interface', 'Link to interface')], ['dk_l2', () => tr('رابط المنصة', 'Lien de la plateforme', 'Link to platform')], ['dk_pat', () => tr('براءات الاختراع', 'Brevets', 'Patents')], ['dk_mar', () => tr('العلامات التجارية', 'Marques', 'Trademarks')], ['dk_cop', () => tr('حقوق المؤلف', 'Droits d’auteur', 'Copyrights')]];
 function panel() {
   const t15 = $('tab15'); if (!t15) return;
   let p = $('dk-panel');
-  if (!p) { p = document.createElement('div'); p.className = 'card'; p.id = 'dk-panel'; t15.insertBefore(p, t15.firstChild); p.addEventListener('input', e => { const k = e.target.dataset.dk; if (k) { st().memoir[k] = e.target.value; triggerAutoSave(); } }); }
+  if (!p) { p = document.createElement('div'); p.className = 'card'; p.id = 'dk-panel'; t15.insertBefore(p, t15.firstChild); p.addEventListener('input', e => { const k = e.target.dataset.dk; if (k) { st().memoir[k] = e.target.value; triggerAutoSave(); } }); p.addEventListener('click', e => { const c = e.target.closest('[data-theme]'); if (!c) return; st().memoir.dk_theme = c.dataset.theme; triggerAutoSave(); panel(); }); }
   const me = st().memoir;
-  const TO = [['auto', tr('نمط العرض المرجعي (موصى به)', 'Style du modèle de référence (recommandé)', 'Reference deck style (recommended)')], ['classic', '🔵 ' + tr('أزرق كلاسيكي', 'Bleu classique', 'Classic blue')], ['green', '🟢 ' + tr('أخضر (زراعة، بيئة، طاقة)', 'Vert (agri, environnement)', 'Green (agri, environment)')], ['orange', '🟠 ' + tr('برتقالي (غذاء، تجارة)', 'Orange (alimentaire, commerce)', 'Orange (food, commerce)')], ['purple', '🟣 ' + tr('بنفسجي (تقنية، ذكاء اصطناعي)', 'Violet (tech, IA)', 'Purple (tech, AI)')], ['red', '🔴 ' + tr('أحمر (صحة)', 'Rouge (santé)', 'Red (health)')], ['dark', '⚫ ' + tr('داكن عصري', 'Sombre moderne', 'Modern dark')]];
-  const themeSel = '<div style="margin-top:12px"><label>🎨 ' + tr('قالب العرض التقديمي', 'Modèle de la présentation', 'Presentation template') + '</label><select data-dk="dk_theme">' + TO.map(o => '<option value="' + o[0] + '"' + ((me.dk_theme || 'auto') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>';
-  p.innerHTML = '<h2>🎯 بيانات إضافية للعرض (اختياري)</h2><div class="grid">' + DK.map(x => '<div><label>' + x[1] + '</label><input data-dk="' + x[0] + '" value="' + esc(me[x[0]] || '') + '"></div>').join('') + '</div>' + themeSel + '<p style="font-size:12px;color:var(--muted)">باقي المعلومات (الفريق، المشرفون، المشكلة، الحل، السوق، BMC...) تُؤخذ تلقائياً من تبويباتك السابقة. الحقول الفارغة لا تظهر في الشرائح.</p>';
+  const THN = { ref: tr('نمط العرض المرجعي', 'Style de référence', 'Reference style'), classic: tr('أزرق كلاسيكي', 'Bleu classique', 'Classic blue'), green: tr('أخضر: زراعة، بيئة، طاقة', 'Vert : agri, environnement', 'Green: agri, environment'), orange: tr('برتقالي: غذاء، تجارة', 'Orange : alimentaire, commerce', 'Orange: food, commerce'), purple: tr('بنفسجي: تقنية، ذكاء اصطناعي', 'Violet : tech, IA', 'Purple: tech, AI'), red: tr('أحمر: صحة', 'Rouge : santé', 'Red: health'), dark: tr('داكن عصري', 'Sombre moderne', 'Modern dark') };
+  const cur = me.dk_theme || 'ref', rec = autoTheme(gather());
+  const swatch = (k, label, extra) => { const T_ = THEMES[k]; return '<div data-theme="' + k + '" style="cursor:pointer;border:3px solid ' + (cur === k ? '#2b6cb0' : '#e2e8f0') + ';border-radius:12px;padding:8px;width:138px;background:#' + T_.bg + ';box-shadow:' + (cur === k ? '0 0 0 3px #bee3f8' : 'none') + '"><div style="height:46px;border-radius:8px;background:linear-gradient(135deg,#' + T_.navy + ' 0%,#' + T_.blue + ' 55%,#' + T_.teal + ' 100%)"></div><div style="font-size:12px;margin-top:6px;color:#' + (k === 'dark' ? 'fff' : '222') + ';line-height:1.3">' + label + '</div>' + (extra || '') + '</div>'; };
+  const themeSel = '<div style="margin-top:12px"><label>🎨 ' + tr('قالب العرض التقديمي: اختر ما يناسب مشروعك', 'Modèle de présentation : choisissez celui de votre projet', 'Presentation template: pick the one that fits your project') + '</label><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px">' +
+    swatch(rec, '🪄 ' + tr('تلقائي حسب مشروعك', 'Auto selon votre projet', 'Auto for your project') + ': ' + THN[rec], '').replace('data-theme="' + rec + '"', 'data-theme="auto"').replace(cur === rec ? '#2b6cb0' : 'XX', cur === 'auto' ? '#2b6cb0' : (cur === rec ? '#2b6cb0' : '#e2e8f0')) +
+    Object.keys(THN).map(k => swatch(k, THN[k], rec === k ? '<div style="font-size:11px;color:#c05621;margin-top:2px">✨ ' + tr('مقترح لمشروعك', 'Conseillé pour votre projet', 'Suggested for your project') + '</div>' : '')).join('') + '</div></div>';
+  p.innerHTML = '<h2>🎯 ' + tr('بيانات إضافية للعرض (اختياري)', 'Données supplémentaires pour la présentation (facultatif)', 'Extra deck data (optional)') + '</h2><div class="grid">' + DK.map(x => '<div><label>' + x[1]() + '</label><input data-dk="' + x[0] + '" value="' + esc(me[x[0]] || '') + '"></div>').join('') + '</div>' + themeSel + '<p style="font-size:12px;color:var(--muted)">باقي المعلومات (الفريق، المشرفون، المشكلة، الحل، السوق، BMC...) تُؤخذ تلقائياً من تبويباتك السابقة. الحقول الفارغة لا تظهر في الشرائح.</p>';
 }
 const _st = window.showTab;
 window.showTab = function (id) { _st(id); if (id === 'tab1') syncTag(); if (id === 'tab15') { panel(); refreshDeck(); if (typeof renderPitchPreview === 'function') renderPitchPreview(); ['btn_pptx', 'btn_canva'].forEach(x => { if ($(x)) $(x).style.display = 'inline-block'; }); } };
@@ -4745,7 +4852,14 @@ async function guideParts() {
     if (i === 2 && D.tam > 0) bot += fig(chartFunnel(D), tr('حجم السوق: TAM / SAM / SOM', 'Taille du marché : TAM / SAM / SOM', 'Market size: TAM / SAM / SOM'));
     return top + b + bot; };
   const cardImgs = (D.cards || []).map(d => ({ d, cap: '' })), card = await T({ h: S[1].h, b: S[1].b + gal(cardImgs.concat((med.team || []).slice(0, 2), (med.contact || []).slice(0, 1))) }), axes = []; for (let i = 0; i < 6; i++) axes.push(await T({ h: S[2 + i].h, b: wrapAx(i, S[2 + i].b) }));
-  const annex = await T(S[8]);
+  const D0 = D, gg = st().guide, linkRows = [[tr('رابط الواجهة / التطبيق', 'Lien de l’interface', 'Interface / app link'), D0.link1], [tr('رابط المنصة / الموقع', 'Lien de la plateforme', 'Platform / website link'), D0.link2], [tr('فيديو النموذج الأولي', 'Vidéo du prototype', 'Prototype video'), D0.video]].concat((D0.links || []).map(u => [tr('رابط إضافي', 'Lien supplémentaire', 'Additional link'), u])).filter(r => r[1]);
+  const a_ = u => '<a href="' + esc(u) + '">' + esc(u) + '</a>', refs = [tr('القرار الوزاري رقم 1275: شهادة جامعية، مؤسسة ناشئة', 'Arrêté ministériel n° 1275 : diplôme-startup', 'Ministerial Order No. 1275: university diploma, startup'), tr('المعطيات المالية والسوقية مأخوذة من الجداول التي أدخلها فريق المشروع في المنصة', 'Les données financières et de marché proviennent des tableaux saisis par l’équipe dans la plateforme', 'Financial and market data come from the tables entered by the project team in the platform')];
+  const aiCount = mediaList().filter(m => m.src === 'ai').length, pages = Array.from(new Set(mediaList().filter(m => m.src === 'link' && m.url).map(m => m.url)));
+  const srcHtml = '<h3>' + tr('الروابط والمصادر', 'Liens et sources', 'Links and sources') + '</h3>' + (linkRows.length ? '<table class="data"><thead><tr><th>' + tr('البيان', 'Désignation', 'Item') + '</th><th>' + tr('الرابط', 'Lien', 'Link') + '</th></tr></thead><tbody>' + linkRows.map(r => '<tr><td>' + esc(r[0]) + '</td><td dir="ltr" style="text-align:left">' + a_(r[1]) + '</td></tr>').join('') + '</tbody></table>' : '<p>' + tr('لم تُدخل روابط بعد (تبويب معلومات ← الروابط).', 'Aucun lien saisi (onglet Infos → Liens).', 'No links entered yet (Info tab → Links).') + '</p>') +
+    (pages.length ? '<h4>' + tr('صفحات أُخذت منها الصور', 'Pages sources des images', 'Pages the images were taken from') + '</h4><ul>' + pages.map(u => '<li dir="ltr" style="text-align:left">' + a_(u) + '</li>').join('') + '</ul>' : '') +
+    (aiCount ? '<p>' + tr('صور مُولَّدة بالذكاء الاصطناعي اعتماداً على وصف المشروع: ' + aiCount, 'Images générées par IA à partir de la description du projet : ' + aiCount, 'AI-generated images based on the project description: ' + aiCount) + '</p>' : '') +
+    '<h4>' + tr('مراجع', 'Références', 'References') + '</h4><ul>' + refs.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+  const annex = await T({ h: S[8].h, b: S[8].b + srcHtml });
   return { S, me, D, card, axes, annex, failed };
 }
 const tocItems = P => {
@@ -4827,7 +4941,7 @@ async function buildDocx(body, imgs, rtl) {
   const relx = [], used = {}; let rid = 10, did = 1, pb = false;
   const dimOf = b64 => { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); if (u[0] === 0x89) return [(u[16] << 24) | (u[17] << 16) | (u[18] << 8) | u[19], (u[20] << 24) | (u[21] << 16) | (u[22] << 8) | u[23]]; let i = 2; while (i < u.length - 9) { if (u[i] !== 0xFF) { i++; continue; } const m = u[i + 1]; if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) return [(u[i + 7] << 8) | u[i + 8], (u[i + 5] << 8) | u[i + 6]]; i += 2 + ((u[i + 2] << 8) | u[i + 3]); } return [4, 3]; };
   const colorOf = e => { const m = /(?:^|;)\s*color:\s*#([0-9a-fA-F]{6})/.exec(e.getAttribute('style') || ''); return m ? m[1].toUpperCase() : ''; };
-  const rpr = f => '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>' + (f.b ? '<w:b/><w:bCs/>' : '') + (f.i ? '<w:i/><w:iCs/>' : '') + (f.c ? '<w:color w:val="' + f.c + '"/>' : '') + '<w:sz w:val="' + (f.s || 22) + '"/><w:szCs w:val="' + (f.s || 22) + '"/>' + (rtl ? '<w:rtl/>' : '') + '</w:rPr>';
+  const rpr = f => '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>' + (f.b ? '<w:b/><w:bCs/>' : '') + (f.i ? '<w:i/><w:iCs/>' : '') + (f.c ? '<w:color w:val="' + f.c + '"/>' : '') + '<w:sz w:val="' + (f.s || 22) + '"/><w:szCs w:val="' + (f.s || 22) + '"/>' + (f.u ? '<w:u w:val="single"/>' : '') + (rtl ? '<w:rtl/>' : '') + '</w:rPr>';
   const run = (t, f) => '<w:r>' + rpr(f) + '<w:t xml:space="preserve">' + X(t) + '</w:t></w:r>';
   const drawing = el => {
     const im = imgs.find(x => x.loc === el.getAttribute('src')); if (!im) return '';
@@ -4842,6 +4956,7 @@ async function buildDocx(body, imgs, rtl) {
     if (c.nodeType === 3) { const t = c.nodeValue.replace(/\s+/g, ' '); if (t.trim() || t === ' ') o += run(t, f); return; }
     if (c.nodeType !== 1) return; const tg = c.tagName;
     if (tg === 'BR') o += '<w:r><w:br/></w:r>'; else if (tg === 'IMG') o += drawing(c); else if (tg === 'SCRIPT' || tg === 'STYLE') { }
+    else if (tg === 'A' && /^https?:/i.test(c.getAttribute('href') || '')) { const id = 'rId' + (++rid); relx.push('<Relationship Id="' + id + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="' + X(c.getAttribute('href')) + '" TargetMode="External"/>'); o += '<w:hyperlink r:id="' + id + '">' + inl(c, Object.assign({}, f, { c: '0563C1', u: 1 })) + '</w:hyperlink>'; }
     else { const g = Object.assign({}, f); if (/^(B|STRONG|TH)$/.test(tg)) g.b = 1; if (/^(I|EM)$/.test(tg)) g.i = 1; const cc = colorOf(c); if (cc) g.c = cc; if (/font-weight:\s*bold/.test(c.getAttribute('style') || '')) g.b = 1; o += inl(c, g); } });
     return o; };
   const para = (inner, o) => { o = o || {}; const x = '<w:p><w:pPr>' + (o.keep ? '<w:keepNext/>' : '') + (pb ? '<w:pageBreakBefore/>' : '') + (o.bdr ? '<w:pBdr><w:bottom w:val="single" w:sz="' + o.bdr[0] + '" w:space="2" w:color="' + o.bdr[1] + '"/></w:pBdr>' : '') + (rtl ? '<w:bidi/>' : '') + '<w:spacing w:before="' + (o.bf || 0) + '" w:after="' + (o.af == null ? 100 : o.af) + '" w:line="290" w:lineRule="auto"/>' + (o.jc ? '<w:jc w:val="' + o.jc + '"/>' : '') + '</w:pPr>' + inner + '</w:p>'; pb = false; return x; };
@@ -4873,13 +4988,36 @@ async function buildDocx(body, imgs, rtl) {
       buf += inl({ childNodes: [c] }, f);
     });
     flush(); return o; }
-  const content = blocks(doc, { s: 22 });
+  const sect = (full) => '<w:sectPr><w:headerReference w:type="default" r:id="' + (full ? 'rId3' : 'rId2') + '"/><w:footerReference w:type="default" r:id="' + (full ? 'rId5' : 'rId4') + '"/><w:pgSz w:w="11906" w:h="16838"/>' + (full ? '<w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/>' : '<w:pgMar w:top="3340" w:right="850" w:bottom="1000" w:left="850" w:header="0" w:footer="300" w:gutter="0"/>') + '</w:sectPr>';
+  const fullPara = loc => { const im = imgs.find(x => x.loc === loc); if (!im) return ''; if (!used[loc]) { const n = 'img' + (Object.keys(used).length + 1) + '.' + (im.type === 'image/png' ? 'png' : 'jpg'); zip.file('word/media/' + n, im.data, { base64: true }); used[loc] = 'rId' + (++rid); relx.push('<Relationship Id="' + used[loc] + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/' + n + '"/>'); }
+    return '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>' + sect(true) + '</w:pPr>' + anchorRun(used[loc], 7560000, 10692000, did++) + '</w:p>'; };
+  const picGraphic = (rId, cx, cy, id) => '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="' + id + '" name="Image ' + id + '"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="' + rId + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>';
+  const anchorRun = (rId, cx, cy, id) => '<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="' + id + '" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="' + id + '" name="Page image ' + id + '"/><wp:cNvGraphicFramePr/>' + picGraphic(rId, cx, cy, id) + '</wp:anchor></w:drawing></w:r>';
+  /* الأقسام: صفحات كاملة (غلاف، بطاقة، فواصل) كما في PDF، وصفحات المحتوى داخل إطار الصفحة */
+  const secs = []; let grp = [], fresh = false;
+  const flushGrp = () => { if (!grp.length) return; const w = document.createElement('div'); grp.forEach(n => w.appendChild(n)); grp = []; const x = blocks(w, { s: 22 }); if (x) secs.push(x + '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>' + sect(false) + '</w:pPr></w:p>'); };
+  [...doc.childNodes].forEach(n => { if (n.nodeType === 1 && n.hasAttribute('data-full')) { flushGrp(); secs.push(fullPara(n.getAttribute('data-full'))); pb = false; } else grp.push(n); });
+  flushGrp();
+  let content = secs.join(''); const lastSect = content.lastIndexOf('<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>');
   const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
-  zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');
+  const frame = typeof GIMG !== 'undefined' && GIMG.frame ? /^data:image\/(\w+);base64,(.*)$/.exec(GIMG.frame) : null;
+  if (frame) zip.file('word/media/frame.jpg', frame[2], { base64: true });
+  const hdr = (inner, rel) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ' + NS + '><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr>' + inner + '</w:p></w:hdr>';
+  zip.file('word/header1.xml', hdr(frame ? anchorRun('rId1', 7560000, 10692000, 9001) : ''));
+  zip.file('word/header2.xml', hdr(''));
+  zip.file('word/_rels/header1.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/frame.jpg"/></Relationships>');
+  zip.file('word/footer1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ' + NS + '><w:p><w:pPr><w:jc w:val="' + (rtl ? 'right' : 'left') + '"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="36"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:b/><w:sz w:val="36"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:b/><w:sz w:val="36"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:b/><w:sz w:val="36"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:b/><w:sz w:val="36"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>');
+  zip.file('word/footer2.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ' + NS + '><w:p/></w:ftr>');
+  relx.push('<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header2.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer2.xml"/>');
+  zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/header2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/footer2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>');
   zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
   zip.file('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' + relx.join('') + '</Relationships>');
   zip.file('word/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="fr-FR" w:bidi="ar-DZ"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>');
-  zip.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + content + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>');
+  /* القسم الأخير: خصائص الصفحة تكون في نهاية الجسم، لذا نحوّل آخر فقرة قسم إلى sectPr عام */
+  let finalSect = sect(false);
+  if (lastSect >= 0 && content.slice(lastSect).includes(sect(false))) { content = content.slice(0, lastSect); }
+  else if (lastSect >= 0 && content.slice(lastSect).includes(sect(true))) { finalSect = sect(true); content = content.slice(0, lastSect); }
+  zip.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + content + finalSect + '</w:body></w:document>');
   return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
 }
 async function guideWord() {
@@ -4887,19 +5025,20 @@ async function guideWord() {
   try {
     const P = await guideParts(), rows = tocItems(P), br = '<br clear="all" style="page-break-before:always">', imgs = [];
     const addImg = du => { const m = /^data:(image\/\w+);base64,(.*)$/.exec(du); if (!m) return ''; const loc = 'file:///C:/fs/img' + (imgs.length + 1) + '.' + (m[1] === 'image/png' ? 'png' : 'jpg'); imgs.push({ loc, type: m[1], data: m[2] }); return loc; };
-    const pageImg = loc => '<p style="text-align:center;margin:0"><img src="' + loc + '" width="640" height="905" style="width:17cm;height:24cm"></p>';
+    const pageImg = loc => '<div data-full="' + loc + '"></div>';
     const css = GCSS.replace(/\.gd /g, '').replace(/\.gd/g, 'body') + 'body{font-family:Arial,Tahoma,sans-serif;font-size:11pt;line-height:1.5;color:#111}p{margin:2pt 0 6pt}h2.ax{font-size:18pt;margin:0 0 10pt;page-break-after:avoid}h3{display:block;font-size:13pt;border-bottom:1pt solid #e4002b;page-break-after:avoid}h4{font-size:11pt;page-break-after:avoid}table{border-collapse:collapse;width:100%;mso-table-lspace:0;mso-table-rspace:0}tr{page-break-inside:avoid}td,th{border:.5pt solid #888;padding:3pt 4pt;font-size:9.5pt;vertical-align:top}img{max-width:16cm}' + (dirNow() === 'rtl' ? 'body,p,li,h2,h3,h4,div{direction:rtl;unicode-bidi:embed;text-align:right}td,th{direction:rtl}' : '') + '@page Section1{size:21cm 29.7cm;margin:1.6cm}div.Section1{page:Section1}';
     const head = '<p style="font-size:9pt;color:#555;border-bottom:2px solid #0a8f5b">' + FR_HEAD + '</p>';
     const coverLoc = addImg((await snap(coverHtml(P.me), 794, 1.1)).toDataURL('image/jpeg', .85));
     const toc = '<h2 class="ax">' + tr('جدول المحتويات', 'Table des matières', 'Table of contents') + '</h2>' + rows.map(r => '<p style="' + (r.ax ? 'font-weight:bold;border-bottom:2px solid #e4002b' : 'margin-' + (dirNow() === 'rtl' ? 'right' : 'left') + ':20px') + '">' + esc(r.t) + '</p>').join('');
-    let body = pageImg(coverLoc) + br + gardeInner(P.D, P.D.logo ? addImg(P.D.logo) : '') + br + head + '<h2 class="ax">' + P.card.h + '</h2>' + P.card.b + br + head + toc;
+    const gardeLoc = addImg((await snap(gardeFullHtml(P.D), 794, 1.3)).toDataURL('image/jpeg', .9));
+    let body = pageImg(coverLoc) + pageImg(gardeLoc) + '<h2 class="ax">' + P.card.h + '</h2>' + P.card.b + br + toc;
     for (let i = 0; i < P.axes.length; i++) {
       const a = P.axes[i], loc = addImg((await snap(dividerHtml(a.h, GIMG.ax[i]), 794, 1.0)).toDataURL('image/jpeg', .82));
-      body += br + pageImg(loc) + br + head + '<h2 class="ax">' + a.h + '</h2>' + a.b;
+      body += pageImg(loc) + '<h2 class="ax">' + a.h + '</h2>' + a.b;
     }
-    if (P.annex) body += br + head + '<h2 class="ax">' + P.annex.h + '</h2>' + P.annex.b;
+    if (P.annex) body += br + '<h2 class="ax">' + P.annex.h + '</h2>' + P.annex.b;
     body = body.replace(/src="(data:image\/[a-z]+;base64,[^"]+)"/g, (m, d) => 'src="' + addImg(d) + '"');
-    const blob = await buildDocx(body + '<p style="font-size:8pt">' + FR_FOOT + '</p>', imgs, dirNow() === 'rtl');
+    const blob = await buildDocx(body, imgs, dirNow() === 'rtl');
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (v('projName') || 'Guide').replace(/[^\p{L}\p{N}]+/gu, '_') + '_Guide1275.docx';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
     toast(P.failed ? '⚠️ ' + tr('تعذرت ترجمة بعض النصوص', 'Certains textes n’ont pas été traduits', 'Some texts could not be translated') : '✅ Word', P.failed ? 'warning' : 'success', 5000);
@@ -5187,7 +5326,7 @@ async function fetchLinks() {
       for (const m of imgs) {
         const d = await shrinkData(m.d, 750, .72); if (!d) continue;
         let path = ''; try { path = decodeURIComponent(new URL(m.page).pathname).replace(/\/$/, ''); } catch (e) {}
-        mediaList().push({ id: Date.now() + Math.random(), d, cap: new URL(u).hostname + path, sec: spread[n % spread.length], src: 'link' }); n++;
+        mediaList().push({ id: Date.now() + Math.random(), d, cap: new URL(u).hostname + path, sec: spread[n % spread.length], src: 'link', url: u }); n++;
       }
     }
   } finally { hideLoading(); }
@@ -5287,7 +5426,7 @@ async function genAIImages() {
   hideLoading();
   const okP = k => typeof P[k] === 'string' && P[k].length > 20 && !/[\u0600-\u06FF]/.test(P[k]);
   /* دون وصف مكتوب: Gemini يفهم نص مشروعك مباشرة، أما المولد المجاني فلا */
-  const fallback = k => SCENE[k] + '. Project: ' + D.name + '. Details: ' + (info[k] || []).filter(Boolean).join(' ').slice(0, 400);
+  const fallback = k => 'Realistic professional photo for the startup project "' + D.name + '"' + (D.sector ? ' (sector: ' + D.sector + ')' : '') + '. Scene: ' + SCENE[k] + '. It must show the real product or service of THIS project, not a generic stock scene. Project idea: ' + String(D.idea || '').slice(0, 220) + '. Slide content: ' + (info[k] || []).filter(Boolean).join(' ').slice(0, 300);
   const queue = todo.slice(0, hasKey || pk ? 12 : 6);
   const prio = ['cover', 'problem', 'solution', 'proto', 'market', 'value'], rank = k => (prio.indexOf(k) + 1) || 99;
   queue.sort((a, b) => rank(a) - rank(b));
@@ -5330,6 +5469,7 @@ function wireMedia(c) {
     if (d.md === 'logoclear') { logoBase64 = null; try { localStorage.removeItem(LOGO_KEY); } catch (x) {} const p = $('logoPreview'); if (p) p.style.display = 'none'; renderMedia(); triggerAutoSave(); } });
 }
 const _rs2 = window.restoreState; window.restoreState = function (d) { _rs2(d); renderMedia(); syncTag(); if (typeof teamCardRender === 'function') teamCardRender(); };
+const _alm = window.applyLang; window.applyLang = function (l) { _alm(l); renderMedia(); teamCardRender(); aiCardRender(); const w = $('fx-tag-wrap'); if (w) w.remove(); syncTag(); if (typeof updateReadiness === 'function') updateReadiness(); if ($('dk-panel')) panel(); };
 const _ca2 = window.clearAllData; window.clearAllData = function () { _ca2(); renderMedia(); syncTag(); if (typeof teamCardRender === 'function') teamCardRender(); };
 renderMedia();
 
@@ -5453,6 +5593,37 @@ cont.addEventListener('click', e => {
 }, true);
 })(typeof window !== 'undefined' ? window : globalThis);
 
+</script>
+
+<script>
+/* ═════════ ترجمة كاملة للواجهة: كل نص عربي ثابت يُترجم عند تغيير اللغة ═════════ */
+(function () {
+  const DICT = [["جاري المعالجة...", "Traitement en cours...", "Processing..."], ["⏳ جاري...", "⏳ En cours...", "⏳ Working..."], ["تم تفعيل وضع العرض", "Mode présentation activé", "Presentation mode on"], ["تم الخروج من وضع العرض", "Mode présentation désactivé", "Presentation mode off"], ["الشعار كبير جداً للحفظ", "Logo trop volumineux pour être enregistré", "Logo too large to save"], ["تم رفع الشعار", "Logo importé", "Logo uploaded"], ["البيان", "Poste", "Item"], ["القيمة الشهرية", "Valeur mensuelle", "Monthly value"], ["القيمة", "Valeur", "Value"], ["الكمية", "Quantité", "Quantity"], ["سنوات الاهتلاك", "Années d’amortissement", "Depreciation years"], ["المكون", "Composant", "Component"], ["السعر", "Prix", "Price"], ["المصروف", "Charge", "Expense"], ["المنصب", "Poste", "Position"], ["العدد", "Nombre", "Count"], ["الراتب", "Salaire", "Salary"], ["تم الحفظ", "Enregistré", "Saved"], ["تم حفظ المشروع بنجاح ✅", "Projet enregistré ✅", "Project saved ✅"], ["لا توجد مشاريع محفوظة", "Aucun projet enregistré", "No saved projects"], ["لا توجد", "Aucun", "None"], ["بدون اسم", "Sans nom", "Unnamed"], ["قطاع غير محدد", "Secteur non défini", "Sector not set"], ["تحميل", "Charger", "Load"], ["حذف", "Supprimer", "Delete"], ["تم تحميل المشروع", "Projet chargé", "Project loaded"], ["حذف المشروع", "Supprimer le projet", "Delete project"], ["هل تريد حذف هذا المشروع نهائياً؟", "Supprimer définitivement ce projet ?", "Delete this project permanently?"], ["تم حذف المشروع", "Projet supprimé", "Project deleted"], ["مشروع جديد جاهز", "Nouveau projet prêt", "New project ready"], ["هل تريد بدء مشروع جديد؟ سيتم فقدان التغييرات غير المحفوظة.", "Commencer un nouveau projet ? Les modifications non enregistrées seront perdues.", "Start a new project? Unsaved changes will be lost."], ["مشروع جديد", "Nouveau projet", "New project"], ["تم حساب الجداول بنجاح", "Tableaux calculés", "Tables calculated"], ["يرجى حساب الجداول المالية أولاً", "Calculez d’abord les tableaux financiers", "Calculate the financial tables first"], ["يرجى حساب الجداول أولاً", "Calculez d’abord les tableaux", "Calculate the tables first"], ["الربح الأصلي:", "Bénéfice initial :", "Original profit:"], ["السيناريو الجديد:", "Nouveau scénario :", "New scenario:"], ["التأثير:", "Impact :", "Impact:"], ["القطاع:", "Secteur :", "Sector:"], ["رأس المال:", "Capital :", "Capital:"], ["لوجستيك", "Logistique", "Logistics"], ["توصيل بالدراجات الكهربائية.", "Livraison par vélos électriques.", "Delivery by electric bikes."], ["سنوات", "ans", "years"], ["دج", "DA", "DZD"], ["وحدة/سنة", "unités/an", "units/year"], ["القسط الشهري:", "Mensualité :", "Monthly payment:"], ["إجمالي الفوائد:", "Total des intérêts :", "Total interest:"], ["الإجمالي:", "Total :", "Total:"], ["أدخل البيانات الأساسية.", "Saisissez les données de base.", "Enter the basic data."], ["ملف الخادم api/ai.js غير موجود في موقعك (404)", "Le fichier serveur api/ai.js est introuvable (404)", "Server file api/ai.js not found (404)"], ["رد فارغ من الخادم", "Réponse vide du serveur", "Empty server response"], ["❌ خطأ في الاتصال بالذكاء الاصطناعي: ", "❌ Erreur de connexion à l’IA : ", "❌ AI connection error: "], ["اكتب سؤالك أولاً", "Écrivez d’abord votre question", "Type your question first"], ["⏳ جاري التفكير...", "⏳ Réflexion...", "⏳ Thinking..."], ["⏳ جاري المراجعة...", "⏳ Vérification...", "⏳ Reviewing..."], ["اكتب الفكرة أولاً", "Saisissez d’abord l’idée", "Enter the idea first"], ["⏳ جاري التوليد...", "⏳ Génération...", "⏳ Generating..."], ["تم توليد BMC بنجاح", "BMC généré", "BMC generated"], ["خطأ في التنسيق، حاول مجدداً", "Erreur de format, réessayez", "Format error, try again"], ["اكتب القطاع أولاً", "Saisissez d’abord le secteur", "Enter the sector first"], ["⏳ جاري البحث...", "⏳ Recherche...", "⏳ Searching..."], ["الموظفون", "Employés", "Employees"], ["التمويل", "Financement", "Funding"], ["الميزات", "Fonctionnalités", "Features"], ["رابط", "Lien", "Link"], ["فشل البحث", "Échec de la recherche", "Search failed"], ["⏳ جاري التحليل...", "⏳ Analyse...", "⏳ Analysing..."], ["تم توليد SWOT", "SWOT généré", "SWOT generated"], ["حدث خطأ، حاول مجدداً", "Une erreur s’est produite, réessayez", "An error occurred, try again"], ["اكتب فكرة المشروع أولاً في الصفحة الأولى", "Saisissez d’abord l’idée du projet à la première page", "Enter the project idea on the first page first"], ["⏳ جاري بناء العرض...", "⏳ Création de la présentation...", "⏳ Building the deck..."], ["تم استخدام العرض الافتراضي", "Présentation par défaut utilisée", "Default deck used"], ["تم توليد العرض التقديمي", "Présentation générée", "Deck generated"], ["يرجى توليد العرض أولاً", "Générez d’abord la présentation", "Generate the deck first"], ["تم تصدير العرض", "Présentation exportée", "Deck exported"], ["تم نسخ محتوى العرض! افتح Canva والصق النص.", "Contenu copié ! Ouvrez Canva et collez le texte.", "Deck content copied! Open Canva and paste the text."], ["خطأ في النسخ: ", "Erreur de copie : ", "Copy error: "], ["المجموع", "Total", "Total"], ["الاهتلاك", "Amortissement", "Depreciation"], ["تم تصدير Excel", "Excel exporté", "Excel exported"], ["جاري إنشاء PDF...", "Création du PDF...", "Building PDF..."], ["مشروعي", "Mon projet", "My project"], ["تم تصدير PDF بنجاح", "PDF exporté", "PDF exported"], ["خطأ في تصدير PDF: ", "Erreur d’export PDF : ", "PDF export error: "], ["مسح كل البيانات", "Effacer toutes les données", "Clear all data"], ["هل أنت متأكد؟ سيتم فقدان كل البيانات الحالية!", "Êtes-vous sûr ? Toutes les données seront perdues !", "Are you sure? All current data will be lost!"], ["مرحباً! محادثة جديدة. كيف أساعدك؟", "Bonjour ! Nouvelle conversation. Comment puis-je aider ?", "Hello! New chat. How can I help?"], ["محادثة جديدة", "Nouvelle conversation", "New chat"], ["⏳ يفكر...", "⏳ Réflexion...", "⏳ Thinking..."], ["تم استرجاع آخر مشروع تلقائياً", "Dernier projet restauré automatiquement", "Last project restored automatically"], ["تم استرجاع آخر جلسة", "Dernière session restaurée", "Last session restored"], ["المزيد", "Plus", "More"], ["إدارة أذكى .. لمستقبل أفضل", "Une gestion plus intelligente pour un meilleur avenir", "Smarter management for a better future"], ["أدوات التطبيق", "Outils de l’application", "App tools"], ["ابحث عن أي شيء...", "Rechercher...", "Search anything..."], ["الرئيسية", "Accueil", "Home"], ["لا توجد نتائج", "Aucun résultat", "No results"], ["مشاريعي", "Mes projets", "My projects"], ["حفظ", "Enregistrer", "Save"], ["عرض", "Présenter", "Present"], ["الوضع", "Thème", "Theme"], ["مسح", "Effacer", "Clear"], ["🚪 تسجيل الخروج", "🚪 Déconnexion", "🚪 Log out"], ["التكاليف", "Coûts", "Costs"], ["معلومات", "Infos", "Info"], ["التحليل المالي", "Analyse financière", "Financial analysis"], ["الرواتب", "RH", "HR"], ["المنافسون", "Concurrents", "Competitors"], ["القروض", "Prêts", "Loans"], ["المحاسب", "Comptable", "Accountant"], ["المساعد", "Assistant", "Assistant"], ["المسار", "Parcours", "Path"], ["الاستثمار", "Investissement", "Investment"], ["السوق", "Marché", "Market"], ["🤖 المساعد الذكي", "🤖 Assistant intelligent", "🤖 Smart assistant"], ["+ جديد", "+ Nouveau", "+ New"], ["مرحباً! أنا مساعدك المالي. كيف أساعدك اليوم؟", "Bonjour ! Je suis votre assistant financier. Comment puis-je aider ?", "Hello! I am your financial assistant. How can I help?"], ["⚠️ تنبيه!", "⚠️ Attention !", "⚠️ Warning!"], ["بالذكاء الاصطناعي · حفظ تلقائي · تصدير احترافي", "Par IA · Sauvegarde auto · Export professionnel", "AI-powered · Auto-save · Professional export"], ["لحساب الجداول لـ 5 سنوات قادمة.", "Pour calculer les tableaux sur 5 ans.", "To compute the tables for the next 5 years."], ["💰 إدراج المبالغ المالية الحقيقية في الإيرادات والتكاليف", "💰 Insérer les montants réels (Revenus et Coûts)", "💰 Insert real amounts into Revenue and Costs"], ["🎯 بيانات إضافية للعرض (اختياري)", "🎯 Données supplémentaires pour la présentation (facultatif)", "🎯 Extra deck data (optional)"], ["باقي المعلومات (الفريق، المشرفون، المشكلة، الحل، السوق، BMC...) تُؤخذ تلقائياً من تبويباتك السابقة. الحقول الفارغة لا تظهر في الشرائح.", "Le reste (équipe, encadrants, problème, solution, marché, BMC...) est repris automatiquement de vos onglets. Les champs vides n’apparaissent pas.", "Everything else (team, supervisors, problem, solution, market, BMC...) is taken from your other tabs. Empty fields do not appear in the slides."], ["انتهت الحصة اليومية المجانية للذكاء الاصطناعي على الخادم", "Le quota gratuit quotidien de l’IA du serveur est épuisé", "The server’s free daily AI quota is used up"], ["✅ تم توليد العرض من بياناتك", "✅ Présentation générée à partir de vos données", "✅ Deck generated from your data"], ["الحداثة", "Nouveauté", "Newness"], ["الأداء", "Performance", "Performance"], ["المرونة", "Flexibilité", "Customisation"], ["إنجاز المهام", "Accomplissement des tâches", "Getting the job done"], ["التصميم", "Design", "Design"], ["تخفيض التكاليف", "Réduction des coûts", "Cost reduction"], ["تقليل المخاطر", "Réduction des risques", "Risk reduction"], ["سهولة الوصول", "Accessibilité", "Accessibility"], ["سهولة الاستعمال", "Facilité d’usage", "Ease of use"], ["الشركاء الرئيسيون", "Partenaires clés", "Key partners"], ["الأنشطة الرئيسية", "Activités clés", "Key activities"], ["القيمة المقترحة", "Proposition de valeur", "Value proposition"], ["شرائح العملاء", "Segments clients", "Customer segments"], ["القنوات", "Canaux", "Channels"], ["علاقات العملاء", "Relations clients", "Customer relationships"], ["الموارد الرئيسية", "Ressources clés", "Key resources"], ["مصادر الإيرادات", "Sources de revenus", "Revenue streams"], ["هيكل التكاليف", "Structure de coûts", "Cost structure"], ["رقم الأعمال: ", "Chiffre d’affaires : ", "Revenue: "], ["النتيجة الصافية: ", "Résultat net : ", "Net result: "], ["رأس المال المقدَّر: ", "Capital estimé : ", "Estimated capital: "], ["التمويل المتوفر: ", "Financement disponible : ", "Available funding: "], ["التمويل الناقص: ", "Financement manquant : ", "Funding gap: "], ["الفائض: ", "Excédent : ", "Surplus: "], ["السنة ", "Année ", "Year "], ["أدخل اسم مشروعك...", "Saisissez le nom de votre projet...", "Enter your project name..."], ["مثال: التعليم، الصحة...", "Ex : éducation, santé...", "e.g. education, health..."], ["مثال: الطلاب...", "Ex : étudiants...", "e.g. students..."], ["اشرح فكرتك...", "Expliquez votre idée...", "Explain your idea..."], ["📁 مشاريعي المحفوظة", "📁 Mes projets enregistrés", "📁 My saved projects"], ["➕ بدء مشروع جديد", "➕ Démarrer un nouveau projet", "➕ Start a new project"], ["تأكيد", "Confirmer", "Confirm"], ["إلغاء", "Annuler", "Cancel"]], AR = /[\u0600-\u06FF]/, TOK = ['دج', 'سنوات', 'وحدة/سنة', 'لوجستيك'];
+  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let cur = null, EX = null, SUB = null;
+  const build = lang => { const i = lang === 'fr' ? 1 : 2; EX = new Map(); SUB = [];
+    DICT.forEach(d => { const k = d[0]; if (k.length >= 12 || /:\s*$/.test(k) || TOK.includes(k)) SUB.push([new RegExp('(?<![\\u0600-\\u06FF])' + esc(k.trim()) + '(?![\\u0600-\\u06FF])', 'g'), d[i], k.length]); else EX.set(k, d[i]); });
+    SUB.sort((a, b) => b[2] - a[2]); cur = lang; };
+  window.fxXl = function (s) {
+    if (typeof s !== 'string' || !AR.test(s) || window.L === 'ar' || (typeof L !== 'undefined' && L === 'ar')) return s;
+    const lg = typeof L !== 'undefined' ? L : 'en'; if (cur !== lg) build(lg);
+    const t = s.trim(); if (EX.has(t)) return s.replace(t, EX.get(t));
+    let o = s; for (const [r, v] of SUB) { o = o.replace(r, v); if (!AR.test(o)) break; } return o;
+  };
+  const origT = [], origA = [];
+  const skip = p => !p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.tagName) || (p.closest && p.closest('[data-keep]'));
+  function tx(n) { const v = n.nodeValue; if (!v || !AR.test(v) || skip(n.parentElement)) return; const w = window.fxXl(v); if (w !== v) { origT.push([n, v]); n.nodeValue = w; } }
+  function at(el) { ['placeholder', 'title', 'aria-label'].forEach(a => { const v = el.getAttribute && el.getAttribute(a); if (v && AR.test(v)) { const w = window.fxXl(v); if (w !== v) { origA.push([el, a, v]); el.setAttribute(a, w); } } }); }
+  function scan(root) { if (root.nodeType === 3) return tx(root); if (root.nodeType !== 1) return; at(root); const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; const list = []; while ((n = w.nextNode())) list.push(n); list.forEach(tx); root.querySelectorAll && root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(at); }
+  const lang = () => (typeof L !== 'undefined' ? L : 'ar');
+  new MutationObserver(ms => { if (lang() === 'ar') return; ms.forEach(m => { if (m.type === 'characterData') tx(m.target); else if (m.type === 'attributes') at(m.target); else m.addedNodes.forEach(scan); }); }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title'] });
+  const prev = window.applyLang;
+  window.applyLang = function (l) { prev(l); if (l === 'ar') { origT.splice(0).forEach(x => { x[0].nodeValue = x[1]; }); origA.splice(0).forEach(x => x[0].setAttribute(x[1], x[2])); } else { origT.length = 0; origA.length = 0; scan(document.body); } };
+  const t0 = window.toast; window.toast = function (m, ty, d) { return t0(window.fxXl(m), ty, d); };
+  if (typeof window.showLoading === 'function') { const s0 = window.showLoading; window.showLoading = function (m) { return s0(window.fxXl(m)); }; }
+  const c0 = window.confirm; window.confirm = m => c0(window.fxXl(m));
+  if (lang() !== 'ar') scan(document.body);
+})();
 </script>
 </body>
 </html>
