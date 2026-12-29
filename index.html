@@ -4236,7 +4236,7 @@ const TL = (lang, en, fr, ar) => (lang === 'fr' ? fr : lang === 'ar' ? ar : en);
 const sents = t => String(t || '').replace(/\s+/g, ' ').split(/(?<=[.!?؟…])\s+/).map(x => x.trim()).filter(Boolean);
 const cut = (t, max) => { let o = ''; for (const x of sents(t)) { if (o && (o + ' ' + x).length > max) break; o = o ? o + ' ' + x : x; } return o.length > max * 1.4 ? o.slice(0, max) + '…' : o; };
 const short = (x, max) => { if (x.length <= max) return x; let o = ''; for (const p of x.split(/(?<=[،,؛;:])\s+/)) { if (o && (o + ' ' + p).length > max) break; o = o ? o + ' ' + p : p; } if (o.length >= max * 0.45 && o.length <= max) return o.replace(/[،,؛;:]$/, '') + '.'; const w = x.slice(0, max).replace(/\s+\S*$/, ''); return w + '…'; };
-const bul = (t, max, o) => { const out = []; let n = 0; for (const x0 of sents(t)) { const x = short(x0, 115); if (out.length && n + x.length > max) break; out.push(Object.assign({ t: x, bl: 1 }, o || {})); n += x.length; } return out; };
+const bul = (t, max, o) => { const out = []; let n = 0; for (const x0 of sents(t)) { if (out.length >= 3) break; const x = short(x0, 110); if (out.length && n + x.length > max) break; out.push(Object.assign({ t: x, bl: 1 }, o || {})); n += x.length; } return out; };
 const VAL_LBL = { v_new: ['Newness', 'Modernité', 'الحداثة'], v_perf: ['Performance', 'Performance', 'الأداء'], v_flex: ['Customisation', 'Flexibilité', 'المرونة'], v_task: ['Getting the job done', 'Accomplissement de tâches', 'إنجاز المهام'], v_design: ['Design', 'Conception', 'التصميم'], v_cost: ['Cost reduction', 'Réduction des coûts', 'تخفيض التكاليف'], v_risk: ['Risk reduction', 'Réduction des risques', 'تقليل المخاطر'], v_access: ['Accessibility', 'Accessibilité', 'سهولة الوصول'], v_easy: ['Ease of use', 'Facilité d’utilisation', 'سهولة الاستعمال'] };
 const yearNow = () => { const d = new Date(), y = d.getFullYear(); return d.getMonth() >= 8 ? y + '/' + (y + 1) : (y - 1) + '/' + y; };
 function makeSpecs(D) {
@@ -4316,7 +4316,7 @@ function makeSpecs(D) {
   if (rm.length && MD.roadmap) S.push({ num: '12', title: rmT, blocks: [{ h: T('Objectives and work plan', 'Objectifs et plan de travail', 'الأهداف وخطة العمل'), items: rm }] });
   if (D.fin) S.push({ num: '13', title: T('FINANCIAL OVERVIEW', 'APERÇU FINANCIER', 'الملخص المالي'), blocks: [{ h: T('Key figures', 'Chiffres clés', 'الأرقام الرئيسية'), items: D.fin.rows.map(r => it(r, { bl: 1 })) }], imgs: [{ d: D.fin.chart, cap: T('Revenue and net result over 5 years (DZD)', 'CA et résultat net sur 5 ans (DZD)', 'رقم الأعمال والنتيجة الصافية خلال 5 سنوات (دج)') }], imgW: 4.5 });
   const srcItems = []; [[T('Interface', 'Interface', 'الواجهة'), D.link1], [T('Platform', 'Plateforme', 'المنصة'), D.link2], [T('Prototype video', 'Vidéo du prototype', 'فيديو النموذج'), D.video]].forEach(x => { if (x[1]) srcItems.push(it(x[0] + ' : ' + x[1], { bl: 1, b: 1 })); });
-  (D.links || []).slice(0, 5).forEach(u => srcItems.push(it(u, { bl: 1 }))); (D.srcPages || []).slice(0, 4).forEach(u => srcItems.push(it(T('Image source: ', 'Source image : ', 'مصدر الصور: ') + u, { bl: 1, c: MUTED })));
+  (D.sources || []).slice(0, 6).forEach(u => srcItems.push(it(short(u, 95), { bl: 1 }))); (D.links || []).slice(0, 3).forEach(u => srcItems.push(it(u, { bl: 1 }))); (D.srcPages || []).slice(0, 4).forEach(u => srcItems.push(it(T('Image source: ', 'Source image : ', 'مصدر الصور: ') + u, { bl: 1, c: MUTED })));
   if (srcItems.length) S.push({ num: '14', title: T('LINKS AND SOURCES', 'LIENS ET SOURCES', 'الروابط والمصادر'), blocks: [{ items: srcItems }] });
   const concl = []; bul(D.solution || D.idea, 170).forEach(x => concl.push(x)); bul((D.impact || []).join(' '), 140).forEach(x => concl.push(x));
   if (concl.length) S.push({ title: T('CONCLUSION', 'CONCLUSION', 'الخاتمة'), blocks: [{ items: concl }] });
@@ -4587,7 +4587,7 @@ function gather() {
     students: [g.s1n, g.s2n, g.s3n].filter(Boolean), supervisors: [g.e0n, g.e1n, g.e2n].filter(Boolean), supSpecs: [g.e0s, g.e1s, g.e2s],
     email: me.dk_email || '', phone: me.dk_phone || '', logo: (typeof logoBase64 !== 'undefined' && logoBase64) || '',
     idea: v('projIdea'), problem: i.problem || '', solution: i.solution || '', innovation: i.innovation || '', impact: impact,
-    links: String(g.links || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u)), srcPages: Array.from(new Set(mediaList().filter(m => m.src === 'link' && m.url).map(m => m.url))), team: i.team || '', members: (Array.isArray(g.members) ? g.members : []).filter(m => m && m.n).slice(0, 8), roles: g.roles || '', link1: me.dk_l1 || '', link2: me.dk_l2 || '', video: g.video || '', prototype: me.prototype || '', photos: g.photos || [],
+    sources: String(g.srcs || '').split(/\n+/).map(x => x.trim()).filter(Boolean).slice(0, 15), links: String(g.links || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u)), srcPages: Array.from(new Set(mediaList().filter(m => m.src === 'link' && m.url).map(m => m.url))), team: i.team || '', members: (Array.isArray(g.members) ? g.members : []).filter(m => m && m.n).slice(0, 8), roles: g.roles || '', link1: me.dk_l1 || '', link2: me.dk_l2 || '', video: g.video || '', prototype: me.prototype || '', photos: g.photos || [],
     pat: me.dk_pat || '', mar: me.dk_mar || '', cop: me.dk_cop || '', values: vals, domains: dom,
     comps: (Array.isArray(g.comps) ? g.comps : []).filter(c => c && c.n), supply: m.supply || '',
     segment: m.segment || '', potential: g.potential || '', why: g.why || '', tam: tam, sam: sam, som: som,
@@ -4854,12 +4854,18 @@ async function guideParts() {
   const cardImgs = (D.cards || []).map(d => ({ d, cap: '' })), card = await T({ h: S[1].h, b: S[1].b + gal(cardImgs.concat((med.team || []).slice(0, 2), (med.contact || []).slice(0, 1))) }), axes = []; for (let i = 0; i < 6; i++) axes.push(await T({ h: S[2 + i].h, b: wrapAx(i, S[2 + i].b) }));
   const D0 = D, gg = st().guide, linkRows = [[tr('رابط الواجهة / التطبيق', 'Lien de l’interface', 'Interface / app link'), D0.link1], [tr('رابط المنصة / الموقع', 'Lien de la plateforme', 'Platform / website link'), D0.link2], [tr('فيديو النموذج الأولي', 'Vidéo du prototype', 'Prototype video'), D0.video]].concat((D0.links || []).map(u => [tr('رابط إضافي', 'Lien supplémentaire', 'Additional link'), u])).filter(r => r[1]);
   const a_ = u => '<a href="' + esc(u) + '">' + esc(u) + '</a>', refs = [tr('القرار الوزاري رقم 1275: شهادة جامعية، مؤسسة ناشئة', 'Arrêté ministériel n° 1275 : diplôme-startup', 'Ministerial Order No. 1275: university diploma, startup'), tr('المعطيات المالية والسوقية مأخوذة من الجداول التي أدخلها فريق المشروع في المنصة', 'Les données financières et de marché proviennent des tableaux saisis par l’équipe dans la plateforme', 'Financial and market data come from the tables entered by the project team in the platform')];
-  const aiCount = mediaList().filter(m => m.src === 'ai').length, pages = Array.from(new Set(mediaList().filter(m => m.src === 'link' && m.url).map(m => m.url)));
+  const linkify = x => esc(x).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>'), userSrc = D0.sources || [], aiCount = mediaList().filter(m => m.src === 'ai').length, pages = Array.from(new Set(mediaList().filter(m => m.src === 'link' && m.url).map(m => m.url)));
   const srcHtml = '<h3>' + tr('الروابط والمصادر', 'Liens et sources', 'Links and sources') + '</h3>' + (linkRows.length ? '<table class="data"><thead><tr><th>' + tr('البيان', 'Désignation', 'Item') + '</th><th>' + tr('الرابط', 'Lien', 'Link') + '</th></tr></thead><tbody>' + linkRows.map(r => '<tr><td>' + esc(r[0]) + '</td><td dir="ltr" style="text-align:left">' + a_(r[1]) + '</td></tr>').join('') + '</tbody></table>' : '<p>' + tr('لم تُدخل روابط بعد (تبويب معلومات ← الروابط).', 'Aucun lien saisi (onglet Infos → Liens).', 'No links entered yet (Info tab → Links).') + '</p>') +
     (pages.length ? '<h4>' + tr('صفحات أُخذت منها الصور', 'Pages sources des images', 'Pages the images were taken from') + '</h4><ul>' + pages.map(u => '<li dir="ltr" style="text-align:left">' + a_(u) + '</li>').join('') + '</ul>' : '') +
     (aiCount ? '<p>' + tr('صور مُولَّدة بالذكاء الاصطناعي اعتماداً على وصف المشروع: ' + aiCount, 'Images générées par IA à partir de la description du projet : ' + aiCount, 'AI-generated images based on the project description: ' + aiCount) + '</p>' : '') +
-    '<h4>' + tr('مراجع', 'Références', 'References') + '</h4><ul>' + refs.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+    (userSrc.length ? '<h4>' + tr('المصادر التي أُخذت منها المعلومات', 'Sources des informations', 'Sources of the information') + '</h4><ul>' + userSrc.map(x => '<li>' + linkify(x) + '</li>').join('') + '</ul>' : '<p style="color:#b7791f">' + tr('لم تُدرج مصادر المعلومات بعد: أضفها في بطاقة «المصادر» بالتبويب الأول.', 'Aucune source saisie : ajoutez-les dans la carte « Sources » du premier onglet.', 'No information sources entered yet: add them in the “Sources” card of the first tab.') + '</p>') + '<h4>' + tr('مراجع', 'Références', 'References') + '</h4><ul>' + refs.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
   const annex = await T({ h: S[8].h, b: S[8].b + srcHtml });
+  if (st().guide.deep) {
+    const txt = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 1800);
+    await Promise.all(axes.map(async a => { const t = txt(a.b); if (t.length < 80) return;
+      const r = await quickAI('You are a senior startup consultant. Using ONLY the facts in the text below (do not invent numbers, names or sources), write a detailed professional analysis in ' + LANGNAME[lang] + ' with 3 short paragraphs (160-240 words): context and logic, strengths and risks, recommended next actions. Plain text only, no markdown.\n\n' + t);
+      if (r && !/^❌/.test(r) && r.length > 120) a.b += '<h4>' + tr('تحليل معمّق', 'Analyse approfondie', 'In-depth analysis') + '</h4>' + r.split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => '<p>' + esc(x) + '</p>').join(''); }));
+  }
   return { S, me, D, card, axes, annex, failed };
 }
 const tocItems = P => {
@@ -5411,12 +5417,12 @@ async function geminiImage(prompt, me) {
   }
   return null;
 }
-async function genAIImages() {
+async function genAIImages(only) {
   const D = gather(), g = st().guide, hasKey = !!localStorage.getItem(GK), pk = localStorage.getItem(PK) || '';
   if (!D.idea) return toast(tr('اكتب فكرة المشروع أولاً', 'Saisissez d’abord l’idée', 'Enter the idea first'), 'warning');
   if (job && !job.stop && !job.done) return toast(tr('التوليد يعمل حالياً في الخلفية', 'Génération déjà en cours', 'Generation already running'), 'info');
   const have = secOfMedia();
-  const todo = SEC_KEYS.filter(k => k !== 'roadmap' && !have[k].some(m => m.src === 'upload' || m.src === 'link'));
+  const todo = (only || SEC_KEYS).filter(k => k !== 'roadmap' && !have[k].some(m => m.src === 'upload' || m.src === 'link') && (only || !have[k].some(m => m.src === 'ai')));
   if (!todo.length) return toast('ℹ️ ' + tr('لديك صور لكل الشرائح', 'Chaque section a déjà une image', 'Every section already has an image'), 'info', 5000);
   const me = job = { stop: false, done: false };
   if (!hasKey && !pk) toast('ℹ️ ' + tr('توليد مجاني بلا مفتاح: صورة كل ~16 ثانية للأقسام الأهم. لتوليد أسرع أضف مفتاحاً. ولن تبقى أي شريحة بلا صورة: تُرسم لها صورة من محتواها تلقائياً.', 'Génération gratuite : une image toutes les ~16 s pour les sections clés. Aucune diapo ne reste sans image : un visuel est dessiné automatiquement.', 'Free generation: one image every ~16 s for key sections. No slide stays empty: a visual is drawn from your content.'), 'info', 8000);
@@ -5426,7 +5432,7 @@ async function genAIImages() {
   hideLoading();
   const okP = k => typeof P[k] === 'string' && P[k].length > 20 && !/[\u0600-\u06FF]/.test(P[k]);
   /* دون وصف مكتوب: Gemini يفهم نص مشروعك مباشرة، أما المولد المجاني فلا */
-  const fallback = k => 'Realistic professional photo for the startup project "' + D.name + '"' + (D.sector ? ' (sector: ' + D.sector + ')' : '') + '. Scene: ' + SCENE[k] + '. It must show the real product or service of THIS project, not a generic stock scene. Project idea: ' + String(D.idea || '').slice(0, 220) + '. Slide content: ' + (info[k] || []).filter(Boolean).join(' ').slice(0, 300);
+  const fallback = k => (g.ip && g.ip[k] ? 'Realistic professional image of exactly this: ' + g.ip[k] + '. It belongs to the startup project "' + D.name + '" (' + String(D.idea || '').slice(0, 160) + '). No text, no logos, no watermark.' : 'Realistic professional photo for the startup project "' + D.name + '"' + (D.sector ? ' (sector: ' + D.sector + ')' : '') + '. Scene: ' + SCENE[k] + '. It must show the real product or service of THIS project, not a generic stock scene. Project idea: ' + String(D.idea || '').slice(0, 220) + '. Slide content: ' + (info[k] || []).filter(Boolean).join(' ').slice(0, 300) + '. No text, no watermark.');
   const queue = todo.slice(0, hasKey || pk ? 12 : 6);
   const prio = ['cover', 'problem', 'solution', 'proto', 'market', 'value'], rank = k => (prio.indexOf(k) + 1) || 99;
   queue.sort((a, b) => rank(a) - rank(b));
@@ -5468,8 +5474,8 @@ function wireMedia(c) {
     if (d.md === 'ai') genAIImages();
     if (d.md === 'logoclear') { logoBase64 = null; try { localStorage.removeItem(LOGO_KEY); } catch (x) {} const p = $('logoPreview'); if (p) p.style.display = 'none'; renderMedia(); triggerAutoSave(); } });
 }
-const _rs2 = window.restoreState; window.restoreState = function (d) { _rs2(d); renderMedia(); syncTag(); if (typeof teamCardRender === 'function') teamCardRender(); };
-const _alm = window.applyLang; window.applyLang = function (l) { _alm(l); renderMedia(); teamCardRender(); aiCardRender(); const w = $('fx-tag-wrap'); if (w) w.remove(); syncTag(); if (typeof updateReadiness === 'function') updateReadiness(); if ($('dk-panel')) panel(); };
+const _rs2 = window.restoreState; window.restoreState = function (d) { _rs2(d); renderMedia(); syncTag(); imgPromptCard(); if (typeof teamCardRender === 'function') teamCardRender(); };
+const _alm = window.applyLang; window.applyLang = function (l) { _alm(l); renderMedia(); teamCardRender(); aiCardRender(); const w = $('fx-tag-wrap'); if (w) w.remove(); syncTag(); if (typeof updateReadiness === 'function') updateReadiness(); if ($('dk-panel')) panel(); imgPromptCard(); };
 const _ca2 = window.clearAllData; window.clearAllData = function () { _ca2(); renderMedia(); syncTag(); if (typeof teamCardRender === 'function') teamCardRender(); };
 renderMedia();
 
@@ -5539,6 +5545,24 @@ function teamCardRender() {
     '<div class="toolbar"><button type="button" class="btn btn-success" data-tadd="1">➕ ' + tr('إضافة عضو', 'Ajouter un membre', 'Add member') + '</button><button type="button" class="btn btn-ai" data-timp="1">👥 ' + tr('استيراد أسماء الطلبة', 'Importer les étudiants', 'Import students') + '</button></div>';
 }
 teamCardRender();
+
+/* ═════════ الصور حسب القسم + المصادر + تعميق الدليل ═════════ */
+function imgPromptCard() {
+  const t1 = $('tab1'); if (!t1) return; let c = $('fx-imgp');
+  if (!c) {
+    c = document.createElement('div'); c.className = 'card'; c.id = 'fx-imgp'; const a = $('fx-ai') || $('fx-media'); a.after(c);
+    const g = () => st().guide;
+    c.addEventListener('input', e => { const d = e.target.dataset; if (d.ip) { g().ip = g().ip || {}; g().ip[d.ip] = e.target.value; triggerAutoSave(); } if (d.srcs !== undefined) { g().srcs = e.target.value; triggerAutoSave(); } });
+    c.addEventListener('change', e => { if (e.target.dataset.deep !== undefined) { g().deep = e.target.checked ? 1 : 0; triggerAutoSave(); } });
+    c.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.gen) genAIImages([b.dataset.gen]); });
+  }
+  const g = st().guide, ip = g.ip || {}, lbl = SEC_LBL();
+  c.innerHTML = '<h2>🖼️ ' + tr('وصف الصورة لكل قسم (للدقة)', 'Description de l’image par section (précision)', 'Image description per section (precision)') + '</h2><p style="font-size:12px;color:var(--muted)">' + tr('اكتب بالتفصيل ما تريد رؤيته في صورة القسم، مثلاً: «طالب يمرر بطاقة RFID أمام قارئ على باب القاعة». اتركه فارغاً ليُبنى الوصف تلقائياً من نص مشروعك. الزر يولّد صورة هذا القسم وحده.', 'Décrivez précisément l’image voulue, ex. « étudiant passant une carte RFID devant un lecteur ». Vide = description automatique issue de votre projet. Le bouton génère uniquement cette section.', 'Describe exactly what the image of each section should show, e.g. “a student tapping an RFID card on a reader at the classroom door”. Leave empty to build it from your project text. The button generates only this section.') + '</p>' +
+    SEC_KEYS.filter(k => k !== 'roadmap').map(k => '<div style="display:flex;gap:8px;align-items:center;margin:5px 0"><span style="min-width:120px;font-size:12px;font-weight:700">' + esc(lbl[k] || k) + '</span><input type="text" data-ip="' + k + '" value="' + esc(ip[k] || '') + '" style="flex:1" placeholder="' + tr('وصف اختياري', 'Description facultative', 'Optional description') + '"><button type="button" class="btn btn-ai" data-gen="' + k + '">🎨</button></div>').join('') +
+    '<h2 style="margin-top:16px">📚 ' + tr('المصادر التي أُخذت منها المعلومات', 'Sources des informations', 'Sources of the information') + '</h2><p style="font-size:12px;color:var(--muted)">' + tr('سطر لكل مصدر (عنوان + رابط): دراسة، تقرير، موقع رسمي، مقال. تظهر في ملحق الدليل وفي شريحة «الروابط والمصادر».', 'Une ligne par source (titre + lien) : étude, rapport, site officiel, article. Elle apparaît dans l’annexe du guide et la diapo « Liens et sources ».', 'One line per source (title + link): study, report, official site, article. It appears in the guide annex and the “Links and sources” slide.') + '</p><textarea rows="4" data-srcs="1" placeholder="ONS 2024 — https://www.ons.dz">' + esc(g.srcs || '') + '</textarea>' +
+    '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" data-deep="1" ' + (g.deep ? 'checked' : '') + '> 🧠 ' + tr('تعميق نصوص الدليل بالذكاء الاصطناعي (تحليل مفصل لكل محور، أبطأ)', 'Approfondir le guide par IA (analyse détaillée par axe, plus lent)', 'Deepen the guide with AI (detailed analysis per axis, slower)') + '</label>';
+}
+imgPromptCard();
 function aiCardRender() {
   const t1 = $('tab1'); if (!t1) return;
   let c = $('fx-ai');
