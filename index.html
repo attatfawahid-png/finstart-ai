@@ -1232,7 +1232,7 @@ function triggerAutoSave() {
       saveToLocalStorage(true);
       pendingAutoSave = false;
     }
-  }, 2000);
+  }, 500);
 }
 function onInputChange() {
   if (typeof updateReadiness === 'function') updateReadiness();
@@ -2070,8 +2070,10 @@ window.addEventListener('beforeunload', function(e) {
     const projects = JSON.parse(localStorage.getItem(PROJECTS_KEY) || '{}');
     if (projects[lastProjectId]) {
       currentProjectId = lastProjectId;
+      let snap = projects[lastProjectId];
+      try { const au = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); if (au && (au.savedAt || 0) > (snap.savedAt || 0)) snap = au; } catch (e) {}
       setTimeout(function() {
-        restoreState(projects[lastProjectId]);
+        restoreState(snap);
         toast('تم استرجاع آخر مشروع تلقائياً', 'info');
       }, 300);
     }
@@ -5735,6 +5737,45 @@ cont.addEventListener('click', e => {
   if (typeof window.showLoading === 'function') { const s0 = window.showLoading; window.showLoading = function (m) { return s0(window.fxXl(m)); }; }
   const c0 = window.confirm; window.confirm = m => c0(window.fxXl(m));
   if (lang() !== 'ar') scan(document.body);
+})();
+</script>
+
+<script>
+/* ═════ حفظ موثوق: كل كلمة تُحفظ ولا تضيع ═════ */
+(function () {
+  const TH = 30000, mem = new Map(), done = new Set(); let warned = false;
+  const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + '_' + s.length; };
+  const dbp = new Promise(res => { try { const r = indexedDB.open('finstart_heavy', 1); r.onupgradeneeded = () => r.result.createObjectStore('b'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
+  const put = (k, v) => dbp.then(db => db && new Promise(r => { try { const t = db.transaction('b', 'readwrite'); t.objectStore('b').put(v, k); t.oncomplete = () => { done.add(k); r(1); }; t.onerror = () => r(0); } catch (e) { r(0); } }));
+  const get = k => dbp.then(db => db ? new Promise(r => { try { const q = db.transaction('b').objectStore('b').get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch (e) { r(null); } }) : null);
+  /* الصور الكبيرة (base64) تُخزَّن في IndexedDB، والنصوص في localStorage بحجم صغير */
+  const ext = o => {
+    if (typeof o === 'string') { if (o.length > TH && o.startsWith('data:')) { const k = hash(o); mem.set(k, o); if (!done.has(k)) put(k, o); return '@@idb:' + k; } return o; }
+    if (Array.isArray(o)) return o.map(ext);
+    if (o && typeof o === 'object') { const r = {}; for (const k in o) r[k] = ext(o[k]); return r; }
+    return o;
+  };
+  const toks = (o, a) => { if (typeof o === 'string') { if (o.startsWith('@@idb:')) a.add(o.slice(6)); } else if (Array.isArray(o)) o.forEach(x => toks(x, a)); else if (o && typeof o === 'object') for (const k in o) toks(o[k], a); return a; };
+  const hyd = (o, m) => { if (typeof o === 'string') return o.startsWith('@@idb:') ? (m.get(o.slice(6)) || '') : o; if (Array.isArray(o)) return o.map(x => hyd(x, m)); if (o && typeof o === 'object') { const r = {}; for (const k in o) r[k] = hyd(o[k], m); return r; } return o; };
+  const _c = window.collectState; window.collectState = function () { return ext(_c()); };
+  const _r = window.restoreState;
+  window.restoreState = async function (d) {
+    const a = toks(d, new Set());
+    if (a.size) { const m = new Map(); await Promise.all(Array.from(a).map(async k => { m.set(k, mem.get(k) || (await get(k)) || ''); })); d = hyd(d, m); }
+    return _r(d);
+  };
+  window.saveToLocalStorage = function (badge) {
+    try {
+      const data = window.collectState(), js = JSON.stringify(data);
+      localStorage.setItem(STORAGE_KEY, js);
+      if (currentProjectId) { try { const P = JSON.parse(localStorage.getItem(PROJECTS_KEY) || '{}'); P[currentProjectId] = Object.assign({}, data, { _id: currentProjectId }); localStorage.setItem(PROJECTS_KEY, JSON.stringify(P)); } catch (e) { console.error('Project save error', e); } }
+      if (badge) showAutosaveBadge();
+    } catch (e) { console.error('Save error:', e); if (!warned) { warned = true; try { toast(tr('تعذّر الحفظ التلقائي: مساحة المتصفح ممتلئة. احذف مشاريع قديمة.', 'Échec de la sauvegarde : stockage plein. Supprimez d’anciens projets.', 'Auto-save failed: browser storage is full. Delete old projects.'), 'warning'); } catch (x) {} } }
+  };
+  const flush = () => { if (pendingAutoSave) { clearTimeout(autosaveTimer); window.saveToLocalStorage(false); pendingAutoSave = false; } };
+  window.addEventListener('pagehide', flush); window.addEventListener('beforeunload', flush);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+  ['input', 'change'].forEach(ev => document.addEventListener(ev, e => { const t = e.target; if (t && t.closest && t.closest('#auth-gate')) return; triggerAutoSave(); }, true));
 })();
 </script>
 </body>
